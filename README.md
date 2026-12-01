@@ -167,6 +167,18 @@ Closing an Emacs attach buffer detaches the viewer.
 
 Run `M-x agent-fleet` or `C-c a a`.
 
+For a direct jump, run `M-x consult-agent-fleet`, type part of a worktree
+name, subdirectory, agent type or task title, and press `RET` to attach.
+Each candidate shows the terminal ID, Project, location, agent type and reported
+work status. For agents in the same directory, the final field shows the
+reported title, falling back to the status message or terminal title when
+available.
+
+```text
+[t7]  ·  api › ./frontend/  ·  codex / working  ·  Fix login timeout
+[t9]  ·  api › worktree auth-fix › ./backend/  ·  codex / idle  ·  Audit refresh tokens
+```
+
 Dashboard and review bindings also work with optional Evil enabled. Fleet's
 bindings take precedence over Evil's default bindings in these views; explicit
 user Evil bindings can still override them. Use the arrow keys or `C-n`/`C-p`

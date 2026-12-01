@@ -1,6 +1,33 @@
 ;;; agent-fleet-project-test.el --- Project identity and presentation -*- lexical-binding: t; -*-
 (require 'agent-fleet-launch-test)
 (require 'agent-fleet-details)
+(require 'consult-agent-fleet)
+
+(ert-deftest fleet-consult-distinguishes-names-by-checkout-directory-and-task ()
+  (fleet-test-git
+    (fleet-test-git-command repo "worktree" "add" "-q" "-b" "topic" wt)
+    (let* ((src (expand-file-name "backend" wt))
+           (main (fleet-test-agent "t1")) (worker (fleet-test-agent "t2"))
+           (peer (fleet-test-agent "t3")) (loose (fleet-test-agent "t4")))
+      (make-directory src)
+      (setf (plist-get main :cwd) repo (plist-get worker :cwd) src
+            (plist-get peer :cwd) src (plist-get loose :cwd) dir
+            (plist-get main :status) '(:state "working" :app "codex" :title "Fix login")
+            (plist-get worker :status) '(:state "idle" :app "claude-code" :title "review" :msg "Audit\ntokens")
+            (plist-get peer :title) "Review dependencies")
+      (dolist (r (list main worker peer loose))
+        (setf (plist-get r :labels) '(:fleet.role "agent" :fleet.name "review")))
+      (fleet-test-model (list main worker peer loose (fleet-test-agent "t5" "finished")
+                              (hc-test-record "t6") (fleet-test-agent "host/t7"))
+        (let* ((choices (consult-agent-fleet--choices (agent-fleet-agents)))
+               (rows (mapcar #'car choices)))
+          (should (= 4 (length rows)))
+          (dolist (pair (list (cons "[t1]  ·  repo  ·  codex / working  ·  Fix login" main)
+                              (cons "[t2]  ·  repo › worktree worker › ./backend/  ·  claude-code / idle  ·  Audit tokens" worker)
+                              (cons "[t3]  ·  repo › worktree worker › ./backend/  ·  — / unreported  ·  Review dependencies" peer)))
+            (should (equal (cdr (assoc (car pair) choices)) (agent-fleet-reference (cdr pair)))))
+          (should (string-match-p (regexp-quote (concat "No Project › " dir "/"))
+                                  (car (cl-find (agent-fleet-reference loose) choices :key #'cdr :test #'equal)))))))))
 
 (ert-deftest fleet-project-submodule-worktrees-share-one-dashboard-group ()
   (fleet-test-git
