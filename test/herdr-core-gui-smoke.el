@@ -233,6 +233,29 @@ The fixture emits a delayed resize frame and then stops producing output."
                                                      (= agent-fleet-dashboard--layout-width
                                                         (window-body-width)))))
                       (should (string-match-p "remote-dev-skill-20261105" (buffer-string)))
+                      (execute-kbd-macro (kbd "2"))
+                      (should (equal agent-fleet-dashboard--status-filter "blocked"))
+                      (should-not tabulated-list-entries)
+                      (execute-kbd-macro (kbd "h 3"))
+                      (should (equal agent-fleet-dashboard--status-filter "working"))
+                      (redisplay t)
+                      (should (string-match-p (regexp-quote "[*3 Working]")
+                                              (format-mode-line tab-line-format)))
+                      ;; Hit the rendered button using a tab-line mouse event.
+                      (let ((hit (cl-loop for x from 0 below (window-pixel-width) by 3
+                                          for pos = (posn-at-x-y x (/ (window-tab-line-height) 2))
+                                          for str = (and pos (posn-string pos))
+                                          when (and str (eq (get-text-property
+                                                             (cdr str) 'agent-fleet-filter-command (car str))
+                                                            #'agent-fleet-dashboard--show-idle))
+                                          return pos)))
+                        (should hit)
+                        (let ((binding (key-binding [tab-line down-mouse-1] nil nil hit)))
+                          (should (eq binding #'agent-fleet-dashboard--click-status))
+                          (funcall-interactively binding (list 'down-mouse-1 hit)))
+                        (should (equal agent-fleet-dashboard--status-filter "idle")))
+                      (execute-kbd-macro (kbd "1"))
+                      (should (equal (tabulated-list-get-id) address))
                       (goto-char (point-min))
                       (should (eq (key-binding (kbd "C-s")) #'agent-fleet-dashboard-search))
                       (minibuffer-with-setup-hook
@@ -249,7 +272,7 @@ The fixture emits a delayed resize frame and then stops producing output."
                     (should (equal (tabulated-list-get-id) address)))
                 (set-frame-width origin width)
                 (sit-for 0.2)))
-            (setq report (concat report "Dashboard refits after a split and h C-s finds the row by its hidden ID.\n"))
+            (setq report (concat report "Split Dashboard filters via digits, Transient and clickable buttons; h C-s finds a hidden ID.\n"))
             ;; The isolated fixture suppresses consumer hooks; restore the
             ;; production Dashboard subscription for this interaction.
             (let ((herdr-core-changed-hook '(agent-fleet-dashboard--refresh-all))

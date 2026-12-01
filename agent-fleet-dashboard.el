@@ -14,7 +14,14 @@
 (defvar-local agent-fleet-dashboard--all-local nil)
 (defvar-local agent-fleet-dashboard--owner nil)
 (defvar-local agent-fleet-dashboard--project nil)
-(defvar-local agent-fleet-dashboard--attention nil)
+(defvar-local agent-fleet-dashboard--status-filter nil
+  "Selected work status, nil for all states, or the symbol `attention'.")
+(defconst agent-fleet-dashboard--status-buttons
+  '(("1" nil       "All" agent-fleet-dashboard--show-all)
+    ("2" "blocked" "Blk" agent-fleet-dashboard--show-blocked)
+    ("3" "working" "Wrk" agent-fleet-dashboard--show-working)
+    ("4" "idle"    "Idle" agent-fleet-dashboard--show-idle))
+  "Dashboard filters as (KEY STATUS SHORT-LABEL COMMAND).")
 (defvar-local agent-fleet-dashboard--pending-focus nil)
 (defvar-local agent-fleet-dashboard--summary "")
 (defvar-local agent-fleet-dashboard--projects nil)
@@ -92,6 +99,41 @@
           ("unreported" (propertize "unreported" 'face 'shadow))
           (other other))))))
 
+(defun agent-fleet-dashboard--click-status (event)
+  "Apply the filter clicked in EVENT's Dashboard window."
+  (interactive "e")
+  (let* ((position (event-start event))
+         (hit (posn-string position))
+         (command (and hit (get-text-property (cdr hit) 'agent-fleet-filter-command (car hit)))))
+    (when command
+      (select-window (posn-window position))
+      (funcall command))))
+
+(defvar-keymap agent-fleet-dashboard--status-mouse-map
+  "<tab-line> <down-mouse-1>" #'agent-fleet-dashboard--click-status)
+
+(defun agent-fleet-dashboard--status-bar (counts width)
+  "Format separately clickable filters for WIDTH using scoped COUNTS."
+  (cl-loop for detail in '(counts names short keys)
+           for bar = (mapconcat
+                      (pcase-lambda (`(,key ,status ,short ,command))
+                        (let* ((label (capitalize (or status "all")))
+                               (selected (equal status agent-fleet-dashboard--status-filter))
+                               (count (gethash status counts 0))
+                               (text (pcase detail
+                                       ('counts (format " %s (%d)" label count))
+                                       ('names (concat " " label))
+                                       ('short (concat " " short))
+                                       (_ ""))))
+                          (propertize (format "[%s%s%s]" (if selected "*" "") key text)
+                                      'face (if selected '(bold underline highlight) 'default)
+                                      'mouse-face 'highlight 'pointer 'hand
+                                      'help-echo (format "%s · %d  (press %s)" label count key)
+                                      'keymap agent-fleet-dashboard--status-mouse-map
+                                      'agent-fleet-filter-command command)))
+                      agent-fleet-dashboard--status-buttons (if (eq detail 'counts) "  " " "))
+           when (or (<= (string-width bar) width) (eq detail 'keys)) return bar))
+
 (defun agent-fleet-dashboard--group-label (project)
   "Return an unambiguous heading for canonical PROJECT."
   (or (and agent-fleet-dashboard--project-labels
@@ -156,6 +198,7 @@
   "Build agent rows and headings from the visible subset of MEMBERS."
   (let ((contexts (make-hash-table :test 'equal))
         (by-project (make-hash-table :test 'equal))
+        (counts (make-hash-table :test 'equal))
         (width (agent-fleet-dashboard--available-width))
         visible entries last-checkout)
     (setq agent-fleet-dashboard--projects (make-hash-table :test 'equal)
@@ -166,15 +209,22 @@
       (let* ((id (plist-get r :address)) (context (agent-fleet-project--agent-context r))
              (project (plist-get context :root)))
         (puthash id project agent-fleet-dashboard--projects)
-        (when (and (or (null agent-fleet-dashboard--project) (equal project agent-fleet-dashboard--project))
-                   (or (null agent-fleet-dashboard--attention) (member (agent-fleet-status r) '("blocked" "error"))))
-          (push r visible)
-          (puthash id context contexts)
-          (cl-incf (gethash project agent-fleet-dashboard--group-counts 0))
-          (when project
-            (let ((checkout (plist-get context :checkout)))
-              (when (and checkout (not (equal checkout project)))
-                (cl-pushnew checkout (gethash project by-project) :test #'equal)))))))
+        (when (or (null agent-fleet-dashboard--project) (equal project agent-fleet-dashboard--project))
+          (let ((status (and (equal (plist-get r :state) "live") (not (plist-get r :reason))
+                             (agent-fleet-status r))))
+            (cl-incf (gethash nil counts 0))
+            (when status (cl-incf (gethash status counts 0)))
+            (when (pcase agent-fleet-dashboard--status-filter
+                    ('nil t)
+                    ('attention (member status '("blocked" "error")))
+                    (filter (equal status filter)))
+              (push r visible)
+              (puthash id context contexts)
+              (cl-incf (gethash project agent-fleet-dashboard--group-counts 0))
+              (let ((checkout (plist-get context :checkout)))
+                (when (and project checkout (not (equal checkout project)))
+                  (cl-pushnew checkout (gethash project by-project) :test #'equal))))))))
+    (setq-local tab-line-format (list (agent-fleet-dashboard--status-bar counts width)))
     (setq agent-fleet-dashboard--project-labels
           (agent-fleet-project--short-labels (hash-table-values agent-fleet-dashboard--projects)))
     (maphash (lambda (project paths)
@@ -235,7 +285,7 @@ REDISCOVER, set by interactive refresh, also refreshes Project discovery."
                   herdr-core--state (if agent-fleet-dashboard--all-local "All local terminals  " "")
                   (if agent-fleet-dashboard--history "All records" "Live")
                   (length tabulated-list-entries) (length members)
-                  (if agent-fleet-dashboard--attention "   Attention only" "")
+                  (if (eq agent-fleet-dashboard--status-filter 'attention) "   Attention only" "")
                   (if agent-fleet-dashboard--project
                       (propertize
                        (truncate-string-to-width
@@ -248,20 +298,23 @@ REDISCOVER, set by interactive refresh, also refreshes Project discovery."
     (let ((focused (agent-fleet-dashboard--goto pending)))
       (when (or focused (and pending (herdr-core-terminal pending)))
         (setq agent-fleet-dashboard--pending-focus nil))
-      (unless (or focused (agent-fleet-dashboard--goto id) (tabulated-list-get-id))
+      (unless (or focused (agent-fleet-dashboard--goto id))
         (unless (agent-fleet-dashboard--goto (caar tabulated-list-entries))
           (goto-char (point-min)))))
     (unless tabulated-list-entries
       (let ((inhibit-read-only t))
         (insert (propertize
-                 (if (or agent-fleet-dashboard--project agent-fleet-dashboard--attention)
-                     (concat "No agents match the current filters. "
-                             (when agent-fleet-dashboard--project "/ clears the Project filter. ")
-                             (when agent-fleet-dashboard--attention "! clears the attention filter. ")
-                             "H toggles history.\n")
-                   (if agent-fleet-dashboard--all-local
-                       "No local terminals in this view. N starts an agent. H toggles history.\n"
-                     "No Fleet agents in this view. A shows all local terminals. N starts an agent. H toggles history.\n"))
+                 (cond
+                  (agent-fleet-dashboard--status-filter
+                   (format "No %s %s in this view. Press 1 for all states.\n"
+                           (if (eq agent-fleet-dashboard--status-filter 'attention)
+                               "blocked or error" agent-fleet-dashboard--status-filter)
+                           (if agent-fleet-dashboard--all-local "terminals" "agents")))
+                  (agent-fleet-dashboard--project
+                   "No agents match the current filters. / clears the Project filter. H toggles history.\n")
+                  (agent-fleet-dashboard--all-local
+                   "No local terminals in this view. N starts an agent. H toggles history.\n")
+                  (t "No Fleet agents in this view. A shows all local terminals. N starts an agent. H toggles history.\n"))
                  'face 'shadow))
         (goto-char (point-min))))
     (when window (set-window-point window (point))))
@@ -408,8 +461,22 @@ With CONFIGURE, also ask for optional launch settings."
 (defun agent-fleet-dashboard-attention ()
   "Toggle members needing attention."
   (interactive)
-  (setq agent-fleet-dashboard--attention (not agent-fleet-dashboard--attention))
+  (agent-fleet-dashboard--set-status
+   (unless (eq agent-fleet-dashboard--status-filter 'attention) 'attention)))
+
+(defun agent-fleet-dashboard--set-status (status)
+  "Select STATUS in this Dashboard without changing its scope."
+  (setq agent-fleet-dashboard--status-filter status)
   (agent-fleet-dashboard-refresh))
+
+(defun agent-fleet-dashboard--show-all ()
+  (interactive) (agent-fleet-dashboard--set-status nil))
+(defun agent-fleet-dashboard--show-blocked ()
+  (interactive) (agent-fleet-dashboard--set-status "blocked"))
+(defun agent-fleet-dashboard--show-working ()
+  (interactive) (agent-fleet-dashboard--set-status "working"))
+(defun agent-fleet-dashboard--show-idle ()
+  (interactive) (agent-fleet-dashboard--set-status "idle"))
 
 (defun agent-fleet-dashboard--search-label (record)
   "Format RECORD with the full fields searchable from Dashboard."
@@ -501,6 +568,11 @@ With CONFIGURE, also ask for optional launch settings."
   (let ((map (make-sparse-keymap)))
     (set-keymap-parent map tabulated-list-mode-map)
     map))
+(dolist (button (reverse agent-fleet-dashboard--status-buttons))
+  (pcase-let ((`(,key ,status ,_ ,command) button))
+    (define-key agent-fleet-mode-map (kbd key) command)
+    (transient-insert-suffix 'agent-fleet-dashboard-help "!"
+      (list key (capitalize (or status "all states")) command))))
 ;; Direct actions and the menu share the same definitions and target semantics.
 (dolist (group agent-fleet--action-groups)
   (dolist (action (cdr group))
