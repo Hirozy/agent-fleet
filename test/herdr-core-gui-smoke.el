@@ -238,9 +238,9 @@ The fixture emits a delayed resize frame and then stops producing output."
                       (should (equal agent-fleet-dashboard--status-filter "blocked"))
                       (should-not tabulated-list-entries)
                       (execute-kbd-macro (kbd "h 3"))
-                      (should (equal agent-fleet-dashboard--status-filter "working"))
+                      (should (equal agent-fleet-dashboard--status-filter "done"))
                       (redisplay t)
-                      (should (string-match-p (regexp-quote "[*3 Working]")
+                      (should (string-match-p (regexp-quote "[*3 Done]")
                                               (format-mode-line tab-line-format)))
                       ;; Hit the rendered button using a tab-line mouse event.
                       (let ((hit (cl-loop for x from 0 below (window-pixel-width) by 3

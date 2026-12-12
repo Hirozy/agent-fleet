@@ -208,13 +208,14 @@ Click a bracketed filter above the column titles, or press its number directly
 or in the `h` menu. A star marks the active filter.
 
 ```text
-[1 All (8)]  [*2 Blocked (2)]  [3 Working (3)]  [4 Idle (1)]
+[1 All (8)]  [2 Blocked (2)]  [*3 Done (2)]  [4 Working (3)]  [5 Idle (1)]
 ```
 
 Counts follow the current Project, Fleet membership (`A`) and history (`H`)
 settings. They update as Core reports changes, even while another status is
-selected. `1` clears only the status filter. `2`, `3` and `4` match the work
-status shown on live agents. Finished records, recovering terminals and agents
+selected. `1` clears only the status filter. Keys `2` through `5` match the work
+status shown on live agents. Use `3` for agents that report `done` and are
+still running. Finished records, recovering terminals and agents
 with other statuses appear under All. `!` selects blocked and error together;
 pressing a number replaces that selection. Narrow windows drop counts first,
 then shorten labels. Hover over a button for its full label and count.
