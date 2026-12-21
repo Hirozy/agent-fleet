@@ -470,6 +470,20 @@ With CONFIGURE, also ask for optional launch settings."
   (setq agent-fleet-dashboard--status-filter status)
   (agent-fleet-dashboard-refresh))
 
+(defun agent-fleet-dashboard--step-status (step)
+  "Move STEP buttons in display order, wrapping at either end.
+From the unnumbered attention filter, return to All."
+  (let* ((buttons agent-fleet-dashboard--status-buttons)
+         (index (cl-position agent-fleet-dashboard--status-filter buttons
+                             :key #'cadr :test #'equal)))
+    (agent-fleet-dashboard--set-status
+     (when index (cadr (nth (mod (+ index step) (length buttons)) buttons))))))
+
+(defun agent-fleet-dashboard--previous-status ()
+  (interactive) (agent-fleet-dashboard--step-status -1))
+(defun agent-fleet-dashboard--next-status ()
+  (interactive) (agent-fleet-dashboard--step-status 1))
+
 (defun agent-fleet-dashboard--show-all ()
   (interactive) (agent-fleet-dashboard--set-status nil))
 (defun agent-fleet-dashboard--show-blocked ()
@@ -548,6 +562,8 @@ With CONFIGURE, also ask for optional launch settings."
     ("C-s" "Find agent" agent-fleet-dashboard-search)
     ("n" "Next agent" agent-fleet-dashboard-next :transient t)
     ("p" "Previous agent" agent-fleet-dashboard-previous :transient t)
+    ("<left>" "Previous status" agent-fleet-dashboard--previous-status)
+    ("<right>" "Next status" agent-fleet-dashboard--next-status)
     ("/" "Project filter" agent-fleet-dashboard-project)
     ("!" "Attention filter" agent-fleet-dashboard-attention)
     ("H" "Finished history" agent-fleet-dashboard-history)
@@ -587,6 +603,8 @@ With CONFIGURE, also ask for optional launch settings."
   (define-key agent-fleet-mode-map (kbd (car pair)) (cdr pair)))
 (dolist (pair '(("a" . agent-fleet-dashboard-attach) ("RET" . agent-fleet-dashboard-attach)
                 ("h" . agent-fleet-dashboard-help)
+                ("<left>" . agent-fleet-dashboard--previous-status)
+                ("<right>" . agent-fleet-dashboard--next-status)
                 ("g" . agent-fleet-dashboard-refresh) ("q" . agent-fleet-dashboard-quit)
                 ("C-g" . agent-fleet-dashboard-quit) ("<escape>" . agent-fleet-dashboard-quit)
                 ("n" . agent-fleet-dashboard-next) ("j" . agent-fleet-dashboard-next)

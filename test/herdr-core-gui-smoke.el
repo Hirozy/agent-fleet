@@ -242,6 +242,10 @@ The fixture emits a delayed resize frame and then stops producing output."
                       (redisplay t)
                       (should (string-match-p (regexp-quote "[*3 Done]")
                                               (format-mode-line tab-line-format)))
+                      (execute-kbd-macro (kbd "<right>"))
+                      (should (equal agent-fleet-dashboard--status-filter "working"))
+                      (execute-kbd-macro (kbd "h <left>"))
+                      (should (equal agent-fleet-dashboard--status-filter "done"))
                       ;; Hit the rendered button using a tab-line mouse event.
                       (let ((hit (cl-loop for x from 0 below (window-pixel-width) by 3
                                           for pos = (posn-at-x-y x (/ (window-tab-line-height) 2))
@@ -273,7 +277,7 @@ The fixture emits a delayed resize frame and then stops producing output."
                     (should (equal (tabulated-list-get-id) address)))
                 (set-frame-width origin width)
                 (sit-for 0.2)))
-            (setq report (concat report "Split Dashboard filters via digits, Transient and clickable buttons; h C-s finds a hidden ID.\n"))
+            (setq report (concat report "Split Dashboard filters via arrows, digits, Transient and clickable buttons; h C-s finds a hidden ID.\n"))
             ;; The isolated fixture suppresses consumer hooks; restore the
             ;; production Dashboard subscription for this interaction.
             (let ((herdr-core-changed-hook '(agent-fleet-dashboard--refresh-all))

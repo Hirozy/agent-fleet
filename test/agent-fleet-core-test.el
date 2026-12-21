@@ -453,6 +453,20 @@
               (should-not (text-property-not-all end next 'keymap nil bar))
               (setq pos next))))))))
 
+(ert-deftest fleet-dashboard-arrow-keys-cycle-through-empty-status-filters ()
+  (fleet-test-model nil
+    (with-temp-buffer
+      (agent-fleet-mode)
+      (dolist (case '(("<right>" "blocked" "done" "working" "idle" nil)
+                      ("<left>" "idle" "working" "done" "blocked" nil)))
+        (let ((arrow (key-binding (kbd (car case)))))
+          (dolist (status (cdr case))
+            (call-interactively arrow)
+            (should (equal agent-fleet-dashboard--status-filter status)))
+          (call-interactively (key-binding "!"))
+          (call-interactively arrow)
+          (should-not agent-fleet-dashboard--status-filter))))))
+
 (ert-deftest fleet-dashboard-status-filters-count-scoped-records-before-filtering ()
   (fleet-test-model
       (list (append (fleet-test-agent "t1") '(:status (:state "blocked")))
@@ -491,7 +505,7 @@
         (should-not tabulated-list-entries)
         (should (string-match-p "Press 1 for all states" (buffer-string)))
         (should (equal (car tab-line-format) "[1 All (8)]  [*2 Blocked (0)]  [3 Done (2)]  [4 Working (1)]  [5 Idle (1)]"))
-        (call-interactively (key-binding "3"))
+        (call-interactively (key-binding (kbd "<right>")))
         (should (equal (mapcar #'car tabulated-list-entries) '("t1" "t9")))
         (call-interactively (key-binding "5"))
         (should (equal (mapcar #'car tabulated-list-entries) '("t6")))

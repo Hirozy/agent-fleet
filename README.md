@@ -204,8 +204,10 @@ their full identity remains in heading tooltips, the mode-line tooltip and Detai
 how to start an agent or adjust filters. When a selected record disappears,
 selection moves to a remaining row instead of an empty line.
 
-Click a bracketed filter above the column titles, or press its number directly
-or in the `h` menu. A star marks the active filter.
+Use the left and right arrows to cycle through the status filters above the
+column titles, wrapping between All and Idle. You can also click a filter or
+press its number. Both arrows and numbers work in the Dashboard and its `h`
+menu. A star marks the active filter.
 
 ```text
 [1 All (8)]  [2 Blocked (2)]  [*3 Done (2)]  [4 Working (3)]  [5 Idle (1)]
@@ -217,7 +219,7 @@ selected. `1` clears only the status filter. Keys `2` through `5` match the work
 status shown on live agents. Use `3` for agents that report `done` and are
 still running. Finished records, recovering terminals and agents
 with other statuses appear under All. `!` selects blocked and error together;
-pressing a number replaces that selection. Narrow windows drop counts first,
+either arrow returns to All from this view. Narrow windows drop counts first,
 then shorten labels. Hover over a button for its full label and count.
 
 | Dashboard `h` suffix / terminal `C-c a` suffix | Action |
