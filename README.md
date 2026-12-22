@@ -72,9 +72,12 @@ it does not stop Core or any program. No Fleet command stops the Core server.
 `M-x agent-fleet-start` asks for a template or command and a working
 directory, then attaches after successful startup. Interactive Project launch
 (`agent-fleet-start-for-project`, including Projectile bindings) uses the same
-flow, defaulting to the current checkout root. The name defaults to the Project name, or directory name when no
-Project exists, normalized for Core and suffixed on conflict. Names are display
-labels, never identity.
+flow, defaulting to the current checkout root. The default agent name comes from
+the checkout's directory name, even when starting in a subdirectory. For example,
+starting in `worktrees/auth-fix/src` gives `auth-fix`. Outside Git, Fleet uses the
+Project root's directory name, or the working directory's name when there is no
+Project. Fleet normalizes the name for Core and adds a suffix on conflict.
+Names are display labels, never identity.
 Type commands with spaces and quoted arguments normally; `TAB` completes command
 and template choices. For example, `sh -c "sleep 60"` keeps `sleep 60` as one argument.
 Shell operators require an explicit shell command.

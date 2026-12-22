@@ -1015,13 +1015,13 @@
 
 (ert-deftest fleet-default-names-handle-hidden-directories-and-core-ids ()
   (fleet-test-model nil
-    (cl-letf (((symbol-function 'agent-fleet-project-root-for-cwd) (lambda (_) nil)))
+    (cl-letf (((symbol-function 'agent-fleet-project-checkout-for-cwd) (lambda (_) nil)))
       (dolist (entry '((".emacs.d" . "emacs-d") ("___code" . "code")
                        ("---" . "agent") ("项目" . "agent")
                        ("t7" . "agent-t7") ("T1b" . "agent-t1b")
                        ("task" . "task") ("0code" . "0code")))
         (should (equal (agent-fleet--name (concat "/tmp/" (car entry))) (cdr entry)))))
-    (cl-letf (((symbol-function 'agent-fleet-project-root-for-cwd)
+    (cl-letf (((symbol-function 'agent-fleet-project-checkout-for-cwd)
                (lambda (_) "/project/.emacs.d")))
       (should (equal (agent-fleet--name "/project/.emacs.d/lisp") "emacs-d")))))
 

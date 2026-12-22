@@ -21,7 +21,6 @@
   "Optional function calling a presentation thunk at this view's origin.")
 (defvar-local agent-fleet-operation-state nil)
 (defvar-local agent-fleet-operation-result nil)
-(declare-function agent-fleet-project-root-for-cwd "agent-fleet-project" (cwd))
 (declare-function agent-fleet-project-checkout-for-cwd "agent-fleet-project" (cwd &optional refresh))
 (declare-function agent-fleet-dashboard-focus "agent-fleet-dashboard" (address &optional window))
 (declare-function agent-fleet-attach--reuse-visible "agent-fleet-attach" (target))
@@ -157,7 +156,7 @@ When supplied, DESCRIBE formats each record as a unique completion candidate."
   "Generate a Core-compatible unique name from CWD."
   (require 'agent-fleet-project)
   (let* ((case-fold-search nil)
-         (root (or (agent-fleet-project-root-for-cwd cwd) cwd))
+         (root (or (agent-fleet-project-checkout-for-cwd cwd) cwd))
          (base (replace-regexp-in-string
                 "[^a-z0-9_-]+" "-"
                 (downcase (file-name-nondirectory (directory-file-name root)))))

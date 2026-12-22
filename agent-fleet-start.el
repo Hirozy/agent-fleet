@@ -165,7 +165,7 @@ Cancelling any prompt starts nothing.  Never retry an uncertain launch."
                     (prog1 (widget-create 'directory :keymap field-map :format "Directory      %v\n" cwd)
                       (agent-fleet-start--button "Browse directory…" #'agent-fleet-start--choose-directory)
                       (insert "\n\n" (propertize "Optional settings\n" 'face 'bold)
-                              (propertize "Leave the name empty to use the Project or directory name.\n" 'face 'shadow)))
+                              (propertize "Leave blank to name the agent after its checkout, project, or working directory.\n" 'face 'shadow)))
                     (widget-create 'editable-field :keymap field-map :format "Name           %v\n" "")
                     (progn
                       (insert (propertize "\nInitial task — Core templates only; otherwise send a prompt after launch.\n" 'face 'shadow))
