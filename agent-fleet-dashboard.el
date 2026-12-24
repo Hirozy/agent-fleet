@@ -15,12 +15,12 @@
 (defvar-local agent-fleet-dashboard--owner nil)
 (defvar-local agent-fleet-dashboard--project nil)
 (defvar-local agent-fleet-dashboard--status-filter nil
-  "Selected work status, nil for all states, or the symbol `attention'.")
+  "Selected work status, or nil for all states.")
 (defconst agent-fleet-dashboard--status-buttons
   '(("1" nil       "All" agent-fleet-dashboard--show-all)
-    ("2" "blocked" "Blk"  agent-fleet-dashboard--show-blocked)
+    ("2" "working" "Wrk"  agent-fleet-dashboard--show-working)
     ("3" "done"    "Done" agent-fleet-dashboard--show-done)
-    ("4" "working" "Wrk"  agent-fleet-dashboard--show-working)
+    ("4" "blocked" "Blk"  agent-fleet-dashboard--show-blocked)
     ("5" "idle"    "Idle" agent-fleet-dashboard--show-idle))
   "Dashboard filters as (KEY STATUS SHORT-LABEL COMMAND).")
 (defvar-local agent-fleet-dashboard--pending-focus nil)
@@ -144,7 +144,7 @@
 (defun agent-fleet-dashboard--priority (record)
   "Return a presentation priority for RECORD without changing its status."
   (if (equal (plist-get record :state) "finished") 5
-    (or (cl-position (agent-fleet-status record) '("blocked" "error" "working" "idle" "done")
+    (or (cl-position (agent-fleet-status record) '("blocked" "error" "done" "working" "idle")
                      :test #'equal) 6)))
 
 (defun agent-fleet-dashboard--less-p (a b contexts)
@@ -215,10 +215,8 @@
                              (agent-fleet-status r))))
             (cl-incf (gethash nil counts 0))
             (when status (cl-incf (gethash status counts 0)))
-            (when (pcase agent-fleet-dashboard--status-filter
-                    ('nil t)
-                    ('attention (member status '("blocked" "error")))
-                    (filter (equal status filter)))
+            (when (or (null agent-fleet-dashboard--status-filter)
+                      (equal status agent-fleet-dashboard--status-filter))
               (push r visible)
               (puthash id context contexts)
               (cl-incf (gethash project agent-fleet-dashboard--group-counts 0))
@@ -282,11 +280,10 @@ REDISCOVER, set by interactive refresh, also refreshes Project discovery."
     (setq tabulated-list-entries (agent-fleet-dashboard--entries members))
     (agent-fleet-dashboard--fit-columns)
     (setq agent-fleet-dashboard--summary
-          (format "Core %s  %s%s %d/%d%s  Project: %s  h help"
+          (format "Core %s  %s%s %d/%d  Project: %s  h help"
                   herdr-core--state (if agent-fleet-dashboard--all-local "All local terminals  " "")
                   (if agent-fleet-dashboard--history "All records" "Live")
                   (length tabulated-list-entries) (length members)
-                  (if (eq agent-fleet-dashboard--status-filter 'attention) "   Attention only" "")
                   (if agent-fleet-dashboard--project
                       (propertize
                        (truncate-string-to-width
@@ -308,8 +305,7 @@ REDISCOVER, set by interactive refresh, also refreshes Project discovery."
                  (cond
                   (agent-fleet-dashboard--status-filter
                    (format "No %s %s in this view. Press 1 for all states.\n"
-                           (if (eq agent-fleet-dashboard--status-filter 'attention)
-                               "blocked or error" agent-fleet-dashboard--status-filter)
+                           agent-fleet-dashboard--status-filter
                            (if agent-fleet-dashboard--all-local "terminals" "agents")))
                   (agent-fleet-dashboard--project
                    "No agents match the current filters. / clears the Project filter. H toggles history.\n")
@@ -459,11 +455,6 @@ With CONFIGURE, also ask for optional launch settings."
           (or (agent-fleet-project-for-agent (agent-fleet-resolve (agent-fleet-dashboard--target)))
               (user-error "This agent has no Project"))))
   (agent-fleet-dashboard-refresh))
-(defun agent-fleet-dashboard-attention ()
-  "Toggle members needing attention."
-  (interactive)
-  (agent-fleet-dashboard--set-status
-   (unless (eq agent-fleet-dashboard--status-filter 'attention) 'attention)))
 
 (defun agent-fleet-dashboard--set-status (status)
   "Select STATUS in this Dashboard without changing its scope."
@@ -471,8 +462,7 @@ With CONFIGURE, also ask for optional launch settings."
   (agent-fleet-dashboard-refresh))
 
 (defun agent-fleet-dashboard--step-status (step)
-  "Move STEP buttons in display order, wrapping at either end.
-From the unnumbered attention filter, return to All."
+  "Move STEP buttons in display order, wrapping at either end."
   (let* ((buttons agent-fleet-dashboard--status-buttons)
          (index (cl-position agent-fleet-dashboard--status-filter buttons
                              :key #'cadr :test #'equal)))
@@ -486,12 +476,12 @@ From the unnumbered attention filter, return to All."
 
 (defun agent-fleet-dashboard--show-all ()
   (interactive) (agent-fleet-dashboard--set-status nil))
-(defun agent-fleet-dashboard--show-blocked ()
-  (interactive) (agent-fleet-dashboard--set-status "blocked"))
-(defun agent-fleet-dashboard--show-done ()
-  (interactive) (agent-fleet-dashboard--set-status "done"))
 (defun agent-fleet-dashboard--show-working ()
   (interactive) (agent-fleet-dashboard--set-status "working"))
+(defun agent-fleet-dashboard--show-done ()
+  (interactive) (agent-fleet-dashboard--set-status "done"))
+(defun agent-fleet-dashboard--show-blocked ()
+  (interactive) (agent-fleet-dashboard--set-status "blocked"))
 (defun agent-fleet-dashboard--show-idle ()
   (interactive) (agent-fleet-dashboard--set-status "idle"))
 
@@ -565,7 +555,6 @@ From the unnumbered attention filter, return to All."
     ("<left>" "Previous status" agent-fleet-dashboard--previous-status)
     ("<right>" "Next status" agent-fleet-dashboard--next-status)
     ("/" "Project filter" agent-fleet-dashboard-project)
-    ("!" "Attention filter" agent-fleet-dashboard-attention)
     ("H" "Finished history" agent-fleet-dashboard-history)
     ("g" "Refresh" agent-fleet-dashboard-refresh)
     ("q" "Return from Dashboard" agent-fleet-dashboard-quit)]]
@@ -587,10 +576,10 @@ From the unnumbered attention filter, return to All."
   (let ((map (make-sparse-keymap)))
     (set-keymap-parent map tabulated-list-mode-map)
     map))
-(dolist (button (reverse agent-fleet-dashboard--status-buttons))
+(dolist (button agent-fleet-dashboard--status-buttons)
   (pcase-let ((`(,key ,status ,_ ,command) button))
     (define-key agent-fleet-mode-map (kbd key) command)
-    (transient-insert-suffix 'agent-fleet-dashboard-help "!"
+    (transient-insert-suffix 'agent-fleet-dashboard-help "H"
       (list key (capitalize (or status "all states")) command))))
 ;; Direct actions and the menu share the same definitions and target semantics.
 (dolist (group agent-fleet--action-groups)
@@ -598,7 +587,7 @@ From the unnumbered attention filter, return to All."
     (define-key agent-fleet-mode-map (kbd (car action)) (or (nth 3 action) (nth 2 action)))))
 (dolist (pair '(("C-s" . agent-fleet-dashboard-search)
                 ("A" . agent-fleet-dashboard-all-local)
-                ("/" . agent-fleet-dashboard-project) ("!" . agent-fleet-dashboard-attention)
+                ("/" . agent-fleet-dashboard-project)
                 ("H" . agent-fleet-dashboard-history)))
   (define-key agent-fleet-mode-map (kbd (car pair)) (cdr pair)))
 (dolist (pair '(("a" . agent-fleet-dashboard-attach) ("RET" . agent-fleet-dashboard-attach)

@@ -235,7 +235,7 @@ The fixture emits a delayed resize frame and then stops producing output."
                                                         (window-body-width)))))
                       (should (string-match-p "remote-dev-skill-20261105" (buffer-string)))
                       (execute-kbd-macro (kbd "2"))
-                      (should (equal agent-fleet-dashboard--status-filter "blocked"))
+                      (should (equal agent-fleet-dashboard--status-filter "working"))
                       (should-not tabulated-list-entries)
                       (execute-kbd-macro (kbd "h 3"))
                       (should (equal agent-fleet-dashboard--status-filter "done"))
@@ -243,7 +243,7 @@ The fixture emits a delayed resize frame and then stops producing output."
                       (should (string-match-p (regexp-quote "[*3 Done]")
                                               (format-mode-line tab-line-format)))
                       (execute-kbd-macro (kbd "<right>"))
-                      (should (equal agent-fleet-dashboard--status-filter "working"))
+                      (should (equal agent-fleet-dashboard--status-filter "blocked"))
                       (execute-kbd-macro (kbd "h <left>"))
                       (should (equal agent-fleet-dashboard--status-filter "done"))
                       ;; Hit the rendered button using a tab-line mouse event.

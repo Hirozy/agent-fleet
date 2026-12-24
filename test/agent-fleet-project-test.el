@@ -256,7 +256,7 @@
       (cl-mapc (lambda (r cwd) (setf (plist-get r :cwd) cwd))
                records (list repo src right left))
       (setf (plist-get (nth 1 records) :status) '(:state "blocked")
-            (plist-get (nth 2 records) :status) '(:state "error")
+            (plist-get (nth 2 records) :status) '(:state "blocked")
             (plist-get (nth 3 records) :status) '(:state "idle"))
       (unwind-protect
           (fleet-test-model records
@@ -278,7 +278,7 @@
                          (lambda (target) (should (equal (agent-fleet-resolve target) (nth 1 records))))))
                 (call-interactively (key-binding (kbd "N")))
                 (call-interactively (key-binding (kbd "a"))))
-              (agent-fleet-dashboard-attention)
+              (agent-fleet-dashboard--show-blocked)
               (should (equal (mapcar #'car tabulated-list-entries) '("t2" "t3")))
               (should-not (string-match-p "Main checkout" (buffer-string)))
               (should (equal "t2" (tabulated-list-get-id)))

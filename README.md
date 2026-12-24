@@ -213,16 +213,15 @@ press its number. Both arrows and numbers work in the Dashboard and its `h`
 menu. A star marks the active filter.
 
 ```text
-[1 All (8)]  [2 Blocked (2)]  [*3 Done (2)]  [4 Working (3)]  [5 Idle (1)]
+[1 All (8)]  [2 Working (3)]  [*3 Done (2)]  [4 Blocked (2)]  [5 Idle (1)]
 ```
 
 Counts follow the current Project, Fleet membership (`A`) and history (`H`)
 settings. They update as Core reports changes, even while another status is
 selected. `1` clears only the status filter. Keys `2` through `5` match the work
 status shown on live agents. Use `3` for agents that report `done` and are
-still running. Finished records, recovering terminals and agents
-with other statuses appear under All. `!` selects blocked and error together;
-either arrow returns to All from this view. Narrow windows drop counts first,
+still running. Finished records, recovering terminals and agents with other
+statuses, including `error`, appear under All. Narrow windows drop counts first,
 then shorten labels. Hover over a button for its full label and count.
 
 | Dashboard `h` suffix / terminal `C-c a` suffix | Action |
@@ -243,11 +242,11 @@ then shorten labels. Hover over a button for its full label and count.
 | f / + | Send a file / include a terminal |
 
 All action keys in the table work directly in Dashboard, including `I` for
-Details and `N` for a new agent. Dashboard also binds `h` (menu), `n/p`, `j/k`, arrows and
+Details and `N` for a new agent. Dashboard also binds `h` (menu), `n/p`, `j/k`, up/down arrows and
 `C-n/C-p` (agent navigation), `g` (refresh), and `q/C-g/Escape` (return).
 Within the menu, `n/p` also navigate and keep the menu open. Only explicit
 navigation updates the pinned menu target; background events cannot redirect
-an action. Dashboard-only keys (directly and in the menu) are `/` (Project filter), `!` (attention),
+an action. Dashboard-only keys (directly and in the menu) are `/` (Project filter),
 `H` (history), `g` (refresh) and `q` (return). Project filtering moved from `P`
 to `/` so `P` always means DWIM. Terminal `n/p` suffixes are unbound.
 
@@ -266,7 +265,7 @@ selected. If Core reconnects and the ID now belongs to another terminal,
 refresh the Dashboard and select the intended row again.
 Press `A` again to return to Fleet members. Each time you open Dashboard it
 starts with Fleet members only. Each window keeps its own filters and selected
-row when returning from Details or another review. Project, attention and history
+row when returning from Details or another review. Project, status and history
 filters apply in both views. In the Fleet-only view, `+` opens the terminal
 picker.
 
@@ -291,8 +290,9 @@ Linked worktrees share one group; absent Projects have a separate
 Project is placed first when opening from code or an attached agent. Agents
 in the main checkout appear directly under the Project heading. Each linked
 worktree follows with its own heading and a muted checkout path beside its
-name when space permits. Within each
-checkout, status priority and name determine row order. Row highlighting and
+name when space permits. Within each checkout, Dashboard lists blocked agents
+first, followed by error, done, working and idle. Agents with the same status
+are sorted by name. Row highlighting and
 navigation always target agents, not headings. The Transient menu pins the
 selected agent identity when opened, so later events cannot redirect its actions.
 
