@@ -34,12 +34,17 @@ autoload file through your package manager or configuration:
 (setq herdr-core-executable (expand-file-name "~/.local/bin/hc"))
 (global-set-key (kbd "s-d") #'agent-fleet)
 (global-set-key (kbd "C-c P") #'agent-fleet-prompt-dwim)
+(global-set-key (kbd "C-c F") #'agent-fleet-send-file)
 ```
 
 Fleet installs no global bindings. With the bindings above, `s-d` opens
-Dashboard from any view, including terminal input mode. In an editor buffer,
-`C-c P` opens the agent picker for a prompt with code context. Remove the old
+Dashboard from any view, including terminal input mode. Remove the old
 Fleet prefix binding from your configuration when upgrading.
+
+| Editor buffer | Dashboard | Action |
+|---|---|---|
+| `C-c P` | `P` | Draft a prompt with the file path and selected code |
+| `C-c F` | `f` | [Attach a local file](#local-file-attachments) to a prompt |
 
 Dashboard always opens in the selected Emacs window, without a new frame or
 split.
@@ -448,10 +453,14 @@ working directory for attachment context, path display and Magit review.
 
 ## Local file attachments
 
-Dashboard `f` or `M-x agent-fleet-send-file` attaches a local file of at most 8 MiB through
-`terminal.put`, then opens an unsent prompt containing the acknowledged artifact
-path. It writes a Core-owned artifact, not a checkout file. Submit explicitly
-with `C-c C-c`; history removal also removes these artifacts.
+From an editor buffer, press `C-c F` or run `M-x agent-fleet-send-file` and
+choose a live agent. In Dashboard, press `f` to use the selected agent.
+
+Choose a local file of up to 8 MiB. Fleet immediately uploads the saved
+contents from disk through `terminal.put`. Once Core confirms the upload,
+Fleet opens a draft with the attachment path. Add your instructions and press
+`C-c C-c` to send the prompt. Closing the draft leaves the attachment in Core
+until the terminal's history is removed. The checkout stays unchanged.
 
 Fleet supports local terminals only. Remote creation, machine management,
 remote Project mapping and remote code review are not supported. Use Core's
