@@ -234,6 +234,69 @@ Fit the note within WIDTH columns when provided."
                                      path (and width (max 1 (- width (length prefix))))))))
           (propertize text 'help-echo cwd 'face (if unavailable 'warning 'shadow))))))))
 
+(defun agent-fleet-project--candidate (record context labels &optional show-name)
+  "Describe RECORD using its location CONTEXT and unambiguous path LABELS.
+Include the display name when SHOW-NAME is non-nil."
+  (let* ((root (plist-get context :root))
+         (checkout (plist-get context :checkout))
+         (name (agent-fleet-name record))
+         (type (agent-fleet-type record))
+         (status (plist-get record :status))
+         (hint (seq-find (lambda (s) (and (stringp s) (not (string-blank-p s))
+                                          (not (member s (list name type)))))
+                         (list (plist-get status :title) (plist-get status :msg)
+                               (plist-get record :title))))
+         (location (string-join
+                    (delq nil (list (gethash root labels)
+                                    (when (and root checkout (not (equal checkout root)))
+                                      (concat "worktree " (gethash checkout labels)))
+                                    (agent-fleet-project--directory-note record context)))
+                    " › ")))
+    (replace-regexp-in-string
+     "[[:cntrl:]]+" " "
+     (string-join
+      (delq nil (list (format "[%s]" (plist-get record :address))
+                      (when (and show-name (not (equal name (plist-get record :address)))) name)
+                      location (concat type " / " (agent-fleet-status record))
+                      (when hint (string-trim hint))))
+      "  ·  "))))
+
+(defun agent-fleet-project--choices (records &optional prompt-directory)
+  "Build searchable choices pinned to RECORDS before Project discovery.
+For prompts from PROMPT-DIRECTORY, include agent names and put the current
+checkout first, followed by other checkouts of the same Project."
+  (let* ((references (mapcar #'agent-fleet-reference records))
+         (origin (and prompt-directory (agent-fleet-project--context prompt-directory)))
+         (root (plist-get origin :root))
+         (contexts (mapcar #'agent-fleet-project--agent-context records))
+         (labels (agent-fleet-project--short-labels
+                  (cl-loop for ctx in contexts
+                           append (list (plist-get ctx :root) (plist-get ctx :checkout))))))
+    (cl-loop for record in records for ctx in contexts for ref in references
+             for row = (cons (agent-fleet-project--candidate record ctx labels prompt-directory) ref)
+             if (not (and root (equal root (plist-get ctx :root))))
+             collect row into others
+             else if (equal (plist-get origin :checkout) (plist-get ctx :checkout))
+             collect row into here
+             else collect row into siblings
+             end
+             finally return (nconc here siblings others))))
+
+(defun agent-fleet-project--read-prompt-target ()
+  "Choose a live Fleet member, keeping nearby agents first in completion."
+  (let* ((records (or (agent-fleet-agents)
+                      (user-error "No Fleet agents; start one or use agent-fleet-adopt")))
+         (choices (agent-fleet-project--choices records default-directory))
+         (completion-styles (cons 'substring completion-styles))
+         (table (lambda (string pred action)
+                  (if (eq action 'metadata)
+                      '(metadata (category . agent-fleet)
+                                 (display-sort-function . identity)
+                                 (cycle-sort-function . identity))
+                    (complete-with-action action choices string pred)))))
+    (or (cdr (assoc (completing-read "Prompt for agent: " table nil t) choices))
+        (user-error "Select an agent"))))
+
 (defun agent-fleet-project-agents (&optional root)
   "Return live members in canonical Project ROOT, defaulting to the current one."
   (let ((root (if root (agent-fleet-project--canonical-root root)
@@ -255,29 +318,33 @@ Interactive calls attach after a successful launch."
           (agent-fleet-start-minibuffer current-prefix-arg))
       (agent-fleet-start (agent-fleet--read-command) :cwd root))))
 
-;;;###autoload
-(defun agent-fleet-prompt-dwim ()
-  "Compose a prompt containing a bounded reference to the current code context."
-  (interactive)
-  (herdr-core-connect)
+(defun agent-fleet-project--prompt-context ()
+  "Capture the current file and a bounded excerpt of the active region."
   (let* ((file buffer-file-name)
          (start (and (use-region-p) (region-beginning)))
-         (end (and start (region-end)))
-         (context (concat
-                   (if file (format "File: %s\n" file) "")
-                   (if start (format "Lines: %d-%d\n"
-                                     (line-number-at-pos start)
-                                     (line-number-at-pos (max start (1- end)))) "")
-                   (if (and start (<= (- end start) 4000))
-                       (concat "\n" (buffer-substring-no-properties start end) "\n") "")
-                   "\n"))
-         (pinned (or agent-fleet-target
-                     (and agent-fleet-target-function (funcall agent-fleet-target-function))))
-         (same (unless pinned (agent-fleet-project-agents)))
-         (target (cond (pinned pinned)
-                       (same (agent-fleet--read-target same "Same-Project agent: "))
-                       (t (message "No same-Project agent; showing all Fleet agents")
-                          (agent-fleet-read-agent)))))
+         (end (and start (region-end))))
+    (when (or file start)
+      (concat (when file (format "File: %s\n" file))
+              (when start
+                (format "Lines: %d-%d\n" (line-number-at-pos start t)
+                        (line-number-at-pos (max start (1- end)) t)))
+              (when (and start (<= (- end start) 4000))
+                (concat "\n" (buffer-substring-no-properties start end) "\n"))
+              "\n"))))
+
+;;;###autoload
+(defun agent-fleet-prompt-dwim ()
+  "Compose a prompt with the current file and a bounded excerpt.
+Dashboard uses the code selected when it opened and the current agent row.
+Outside Fleet, offer all live Fleet members, current Project first."
+  (interactive)
+  (herdr-core-connect)
+  (let* ((context (if (derived-mode-p 'agent-fleet-mode)
+                      (agent-fleet-display-window-context)
+                    (agent-fleet-project--prompt-context)))
+         (target (or agent-fleet-target
+                     (and agent-fleet-target-function (funcall agent-fleet-target-function))
+                     (agent-fleet-project--read-prompt-target))))
     (agent-fleet-prompt target context)))
 (provide 'agent-fleet-project)
 ;;; agent-fleet-project.el ends here

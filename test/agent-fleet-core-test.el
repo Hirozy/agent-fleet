@@ -629,12 +629,11 @@
 
 (ert-deftest fleet-project-prompt-refuses-a-terminal-replaced-during-selection ()
   (fleet-test-model (list (fleet-test-agent "t1"))
-    (cl-letf (((symbol-function 'agent-fleet-project-agents) (lambda (&rest _) (agent-fleet-agents)))
-              ((symbol-function 'completing-read)
-               (lambda (_prompt choices &rest _)
+    (cl-letf (((symbol-function 'completing-read)
+               (lambda (_prompt table &rest _)
                  (puthash "t1" (plist-put (copy-tree (herdr-core-terminal "t1")) :created_ms 99)
                           herdr-core--terminals)
-                 (caar choices)))
+                 (car (all-completions "" table))))
               ((symbol-function 'agent-fleet-present-buffer)
                (lambda (&rest _) (ert-fail "Opened a prompt for replacement terminal"))))
       (should-error (agent-fleet-prompt-dwim) :type 'user-error))))
@@ -1388,6 +1387,48 @@
               (should (eq a (current-buffer))))
           (mapc #'kill-buffer (append (list a b details) dashboards)))))))
 
+(ert-deftest fleet-dashboard-prompt-keeps-the-opening-region-per-window ()
+  (fleet-test-model (list (fleet-test-agent "t1") (fleet-test-agent "t2"))
+    (save-window-excursion
+      (let* ((left (selected-window)) (right (split-window-right))
+             (source (generate-new-buffer " *fleet-code*"))
+             (transient-mark-mode t) buffers)
+        (unwind-protect
+            (progn
+              (switch-to-buffer source)
+              (setq buffer-file-name (expand-file-name "app.el" temporary-file-directory))
+              (insert "first\nsecond\n")
+              (set-buffer-modified-p nil)
+              (dolist (window (list left right))
+                (select-window window)
+                (switch-to-buffer source)
+                (goto-char (point-min))
+                (when (eq window right) (forward-line))
+                (push-mark (line-end-position) t t)
+                (push (agent-fleet) buffers))
+              (agent-fleet-dashboard--refresh-all)
+              (dolist (window (list left right))
+                (select-window window)
+                (agent-fleet)
+                (should (agent-fleet-dashboard--goto "t2"))
+                (dolist (key '("s" "P"))
+                  (call-interactively (key-binding (kbd key)))
+                  (push (current-buffer) buffers)
+                  (should (derived-mode-p 'agent-fleet-prompt-mode))
+                  (should (equal agent-fleet-target (agent-fleet-reference (herdr-core-terminal "t2"))))
+                  (if (equal key "s")
+                      (should (string-empty-p (buffer-string)))
+                    (should (string-suffix-p (if (eq window left)
+                                                 "app.el\nLines: 1-1\n\nfirst\n\n"
+                                               "app.el\nLines: 2-2\n\nsecond\n\n")
+                                             (buffer-string))))
+                  (call-interactively (key-binding (kbd "C-c C-k")))
+                  (should (equal (tabulated-list-get-id) "t2")))
+                (agent-fleet-dashboard-quit)
+                (should (eq (current-buffer) source))
+                (should-not (agent-fleet-display-window-context))))
+          (mapc #'kill-buffer (cons source buffers)))))))
+
 (ert-deftest fleet-child-frame-capability-check ()
   (let ((emacs-version "28.2"))
     (should-not (agent-fleet-display-child-frame-available-p)))
@@ -1690,51 +1731,45 @@
           (should (equal (plist-get options :name) "review"))
           (should (equal (plist-get options :task) "Check tests")))))))
 
-(ert-deftest fleet-keymaps-share-actions-without-leaking-into-code ()
+(ert-deftest fleet-dashboard-shares-actions-with-its-menu-and-leaves-prefix-free ()
   (should-not (fboundp 'agent-fleet-start-worktree))
   (should-not (fboundp 'agent-fleet-start-batch))
   (should-not (fboundp 'agent-fleet-start-remote))
-  (should-not (lookup-key agent-fleet-terminal-command-map (kbd "r")))
   (should-error (transient-get-suffix 'agent-fleet-dashboard-help "r"))
-  (should-not (lookup-key agent-fleet-terminal-command-map (kbd "b")))
   (should-error (transient-get-suffix 'agent-fleet-dashboard-help "b"))
-  (should-not (lookup-key agent-fleet-terminal-command-map (kbd "w")))
   (should-not (lookup-key agent-fleet-mode-map (kbd "w")))
   (should-error (transient-get-suffix 'agent-fleet-dashboard-help "w"))
   (let ((global-map (make-sparse-keymap)) (previous-global (current-global-map)))
     (unwind-protect
         (progn
           (use-global-map global-map)
-          (define-key global-map (kbd "C-c a") agent-fleet-command-map)
           (define-key global-map (kbd "s-d") #'agent-fleet)
+          (define-key global-map (kbd "C-c P") #'agent-fleet-prompt-dwim)
           (with-temp-buffer
             (emacs-lisp-mode)
-            (should (eq (key-binding (kbd "C-c a a")) #'agent-fleet))
-            (should (eq (key-binding (kbd "C-c a P")) #'agent-fleet-prompt-dwim))
-            (dolist (key '("s" "i" "x" "N" "RET"))
-              (should-not (key-binding (kbd (concat "C-c a " key))))))
+            (should-not (key-binding (kbd "C-c a")))
+            (should (eq (key-binding (kbd "C-c P")) #'agent-fleet-prompt-dwim))
+            (should (eq (key-binding (kbd "s-d")) #'agent-fleet)))
           (with-temp-buffer
             (agent-fleet-mode)
-            (should (eq (key-binding (kbd "C-c a a")) #'agent-fleet))
+            (should-not (key-binding (kbd "C-c a")))
             (should (eq (key-binding (kbd "a")) #'agent-fleet-dashboard-attach))
             (should (eq (key-binding (kbd "RET")) #'agent-fleet-dashboard-attach))
-            (dolist (group agent-fleet--action-groups)
+            (should (eq (key-binding (kbd "P")) #'agent-fleet-prompt-dwim))
+            (dolist (group agent-fleet-dashboard--action-groups)
               (dolist (action (cdr group))
-                (unless (member (car action) '("a" "RET"))
-                  (should (eq (key-binding (kbd (car action)))
-                              (or (nth 3 action) (nth 2 action)))))))
+                (should (eq (key-binding (kbd (car action))) (nth 2 action)))
+                (should (eq (plist-get (cdr (transient-get-suffix 'agent-fleet-dashboard-help (car action))) :command)
+                            (nth 2 action)))))
             (should (equal (plist-get (cdr (transient-get-suffix 'agent-fleet-dashboard-help "a")) :description)
                            "Attach")))
           (with-temp-buffer
+            (local-set-key (kbd "C-c a") #'ignore)
             (agent-fleet-attach-mode 1)
-            (dolist (group agent-fleet--action-groups)
-              (dolist (action (cdr group))
-                (should (eq (key-binding (kbd (concat "C-c a " (car action)))) (nth 2 action)))
-                (should (eq (plist-get (cdr (transient-get-suffix 'agent-fleet-dashboard-help (car action))) :command)
-                            (or (nth 3 action) (nth 2 action))))))
+            (should (eq (key-binding (kbd "C-c a")) #'ignore))
             (should (eq (key-binding (kbd "s-d")) #'agent-fleet))
             (agent-fleet-attach-mode -1)
-            (should-not (key-binding (kbd "C-c a s"))))
+            (should (eq (key-binding (kbd "C-c a")) #'ignore)))
           (should (eq (plist-get (cdr (transient-get-suffix 'agent-fleet-dashboard-help "n")) :command)
                       #'agent-fleet-dashboard-next))
           (should (eq (plist-get (cdr (transient-get-suffix 'agent-fleet-dashboard-help "p")) :command)
@@ -1748,8 +1783,8 @@
         (let ((reference (agent-fleet-reference (herdr-core-terminal "t1"))) prompted)
           (if (eq view 'terminal) (setq agent-fleet-target reference)
             (setq agent-fleet-target-function (lambda () reference)))
-          (cl-letf (((symbol-function 'agent-fleet-project-agents) (lambda (&rest _) (ert-fail "Unneeded Project lookup")))
-                    ((symbol-function 'agent-fleet-read-agent) (lambda (&rest _) (ert-fail "Asked again")))
+          (cl-letf (((symbol-function 'agent-fleet-project--read-prompt-target)
+                     (lambda () (ert-fail "Asked again")))
                     ((symbol-function 'agent-fleet-prompt) (lambda (target _context) (setq prompted target))))
             (agent-fleet-prompt-dwim)
             (should (equal prompted reference))))))))
@@ -2053,17 +2088,16 @@
           (with-temp-file script
             (insert "(load \"agent-fleet-autoloads\")\n"
                     "(dolist (command '(agent-fleet agent-fleet-start agent-fleet-start-for-project "
-                    "agent-fleet-start-form agent-fleet-adopt agent-fleet-rename agent-fleet-prompt "
+                    "agent-fleet-start-form agent-fleet-adopt agent-fleet-rename agent-fleet-prompt agent-fleet-prompt-dwim "
                     "agent-fleet-show-output agent-fleet-attach agent-fleet-cleanup "
                     "agent-fleet-observe "
                     "agent-fleet-send-file "
                     "agent-fleet-magit-status agent-fleet-details agent-fleet-dashboard-help "
                     "agent-fleet-dashboard-next agent-fleet-dashboard-previous herdr-core-connect)) "
                     "(unless (commandp command) (error \"Missing autoload: %s\" command)))\n"
-                    "(autoload-do-load (symbol-function 'agent-fleet-command-map) 'agent-fleet-command-map)\n"
-                    "(unless (keymapp (symbol-function 'agent-fleet-command-map)) (error \"Missing map\"))\n"
                     "(require 'agent-fleet-attach)\n"
-                    "(unless (eq (lookup-key agent-fleet-attach-mode-map (kbd \"C-c a\")) agent-fleet-terminal-command-map) (error \"Attach map diverged\"))\n"
+                    "(dolist (symbol '(agent-fleet-command-map agent-fleet-terminal-command-map agent-fleet-attach-mode-map)) "
+                    "(when (or (boundp symbol) (fboundp symbol)) (error \"Obsolete keymap: %s\" symbol)))\n"
                     "(when (locate-library \"agent-fleet-editor\") (error \"Stale editor bridge library\"))\n"
                     "(dolist (symbol '(herdr-connect consult-agent-fleet-mode agent-fleet-attach-command-map agent-fleet-editor-bridge-mode)) "
                     "(when (fboundp symbol) (error \"Obsolete autoload: %s\" symbol)))"))

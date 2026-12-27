@@ -203,17 +203,10 @@ until the caller can close it after successful attachment."
         (agent-fleet-attach reference))
       window)))
 
-(defvar agent-fleet-attach-mode-map
-  (let ((map (make-sparse-keymap)))
-    (define-key map (kbd "C-c a") agent-fleet-terminal-command-map)
-    map))
 (defvar-local agent-fleet-attach--dashboard-key-p nil)
-(defvar agent-fleet-attach--keymaps
-  `((agent-fleet-attach-mode . ,agent-fleet-attach-mode-map)
-    (agent-fleet-attach--dashboard-key-p
-     . ,(let ((map (make-sparse-keymap)))
-          (define-key map (kbd "s-d") #'agent-fleet) map)))
-  "Keep Fleet prefixes and the opted-in Dashboard key above terminal input.")
+(defconst agent-fleet-attach--keymaps
+  `((agent-fleet-attach--dashboard-key-p . ,(define-keymap "s-d" #'agent-fleet)))
+  "Keep the opted-in Dashboard key available during terminal input.")
 
 (defun agent-fleet-attach--install-refresh-hooks ()
   "Install current refresh handlers in this viewer, including after reload."

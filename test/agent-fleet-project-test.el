@@ -19,7 +19,7 @@
         (setf (plist-get r :labels) '(:fleet.role "agent" :fleet.name "review")))
       (fleet-test-model (list main worker peer loose (fleet-test-agent "t5" "finished")
                               (hc-test-record "t6") (fleet-test-agent "host/t7"))
-        (let* ((choices (consult-agent-fleet--choices (agent-fleet-agents)))
+        (let* ((choices (agent-fleet-project--choices (agent-fleet-agents)))
                (rows (mapcar #'car choices)))
           (should (= 4 (length rows)))
           (dolist (pair (list (cons "[t1]  ·  repo  ·  codex / working  ·  Fix login" main)
@@ -28,6 +28,59 @@
             (should (equal (cdr (assoc (car pair) choices)) (agent-fleet-reference (cdr pair)))))
           (should (string-match-p (regexp-quote (concat "No Project › " dir "/"))
                                   (car (cl-find (agent-fleet-reference loose) choices :key #'cdr :test #'equal)))))))))
+
+(ert-deftest fleet-dwim-offers-all-live-members-with-current-checkout-first ()
+  (fleet-test-git
+    (fleet-test-git-command repo "worktree" "add" "-q" "-b" "topic" wt)
+    (let* ((other (expand-file-name "other/repo" dir))
+           (cross (fleet-test-agent "t1")) (loose (fleet-test-agent "t2"))
+           (main (fleet-test-agent "t3")) (here (fleet-test-agent "t4")))
+      (make-directory other t)
+      (fleet-test-git-command other "init" "-q")
+      (setf (plist-get cross :cwd) other (plist-get cross :name) "review"
+            (plist-get cross :status) '(:state "working" :app "codex" :title "Fix login")
+            (plist-get loose :cwd) dir (plist-get main :cwd) repo (plist-get here :cwd) wt)
+      (fleet-test-model (list cross loose main here (fleet-test-agent "t5" "finished")
+                              (hc-test-record "t6") (fleet-test-agent "host/t7"))
+        (with-temp-buffer
+          (setq default-directory (file-name-as-directory wt)
+                buffer-file-name (expand-file-name "auth.el" wt))
+          (insert "first\nselected")
+          (let ((transient-mark-mode t))
+            (push-mark (line-beginning-position) t t)
+            (dolist (recipient (list cross loose))
+              (cl-letf (((symbol-function 'completing-read)
+                         (lambda (_prompt table _pred match &rest _)
+                           (let ((rows (all-completions "" table)))
+                             (should match)
+                             (should (= 4 (length rows)))
+                             (should (eq (completion-metadata-get
+                                          (completion-metadata "" table nil) 'display-sort-function)
+                                         #'identity))
+                             (should (string-prefix-p "[t4]" (car rows)))
+                             (should (string-match-p "worktree worker" (car rows)))
+                             (should (string-prefix-p "[t3]" (cadr rows)))
+                             (should (seq-some (lambda (s) (string-match-p "No Project" s)) rows))
+                             (should (seq-some (lambda (s) (string-match-p
+                                                            "review.*other/repo.*codex / working.*Fix login" s))
+                                               rows))
+                             (car (all-completions (format "[%s]" (plist-get recipient :address)) table)))))
+                        ((symbol-function 'agent-fleet-present-buffer) (lambda (buffer &rest _) buffer)))
+                (let ((draft (agent-fleet-prompt-dwim)) (file buffer-file-name))
+                  (unwind-protect
+                      (with-current-buffer draft
+                        (should (eq agent-fleet-operation-state 'draft))
+                        (should (equal agent-fleet-target (agent-fleet-reference recipient)))
+                        (should (equal (buffer-string) (format "File: %s\nLines: 2-2\n\nselected\n\n" file))))
+                    (kill-buffer draft)))))))))))
+
+(ert-deftest fleet-dwim-rejects-a-core-change-during-project-discovery ()
+  (fleet-test-model (list (fleet-test-agent "t1"))
+    (cl-letf (((symbol-function 'agent-fleet-project--context)
+               (lambda (&rest _) (setq herdr-core--hello '(:core (:id "replacement"))) nil))
+              ((symbol-function 'completing-read)
+               (lambda (_prompt table &rest _) (car (all-completions "" table)))))
+      (should-error (agent-fleet-prompt-dwim) :type 'user-error))))
 
 (ert-deftest fleet-project-submodule-worktrees-share-one-dashboard-group ()
   (fleet-test-git

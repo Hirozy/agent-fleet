@@ -32,14 +32,14 @@ autoload file through your package manager or configuration:
 (add-to-list 'load-path "/path/to/agent-fleet")
 (load "/path/to/agent-fleet/agent-fleet-autoloads.el")
 (setq herdr-core-executable (expand-file-name "~/.local/bin/hc"))
-(global-set-key (kbd "C-c a") 'agent-fleet-command-map)
 (global-set-key (kbd "s-d") #'agent-fleet)
+(global-set-key (kbd "C-c P") #'agent-fleet-prompt-dwim)
 ```
 
-Fleet installs no global bindings. The opt-in global `C-c a` prefix contains
-only `a` (Dashboard) and `P` (DWIM prompt). The optional global `s-d` binding
-opens Dashboard from any view, including terminal input mode. Attach mode
-extends `C-c a` locally with the complete agent actions listed below.
+Fleet installs no global bindings. With the bindings above, `s-d` opens
+Dashboard from any view, including terminal input mode. In an editor buffer,
+`C-c P` opens the agent picker for a prompt with code context. Remove the old
+Fleet prefix binding from your configuration when upgrading.
 
 Dashboard always opens in the selected Emacs window, without a new frame or
 split.
@@ -86,8 +86,8 @@ as `t7`. For example, `.emacs.d` becomes `emacs-d`; a directory with no usable
 characters falls back to `agent`. Conflict suffixes stay within Core's 32-character
 limit. Explicit names are checked by Core and its rejection is preserved.
 
-Dashboard's `N` (also available in `h`), or terminal `C-c a N`, starts entirely through the minibuffer: choose a command or
-template, confirm the working directory, then launch and attach. Both prompts
+Press `N` in Dashboard or its `h` menu to start an agent. Choose a command or
+template in the minibuffer, confirm the directory, then launch and attach. Both prompts
 offer defaults, so `N RET RET` repeats the last command in the Dashboard context.
 The name is generated automatically. Dashboard uses the selected local agent's
 working directory, falling back to the directory from which Dashboard was opened.
@@ -138,7 +138,7 @@ Fleet marks its agents with `fleet.role=agent`. Use `agent-fleet-adopt` to
 include an external terminal, or set the label through Core. Descendants of
 included agents appear as helpers unless explicitly marked as agents.
 A missing status does not mean a terminal is safe to discard.
-Agent selection, same-Project selection and adoption show names, addresses and
+Agent selection and adoption show names, addresses and
 status, and pin the offered terminal identity before the selection prompt opens.
 If Core or the terminal changes while choosing, the subsequent operation rejects
 that stale choice instead of acting on a replacement with the same address.
@@ -168,7 +168,7 @@ Closing an Emacs attach buffer detaches the viewer.
 
 ## Dashboard and commands
 
-Run `M-x agent-fleet` or `C-c a a`.
+Run `M-x agent-fleet` or use `s-d` with the binding above.
 
 For a direct jump, run `M-x consult-agent-fleet`, type part of a worktree
 name, subdirectory, agent type or task title, and press `RET` to attach.
@@ -182,14 +182,11 @@ available.
 [t9]  ·  api › worktree auth-fix › ./backend/  ·  codex / idle  ·  Audit refresh tokens
 ```
 
-Dashboard and review bindings also work with optional Evil enabled. Fleet's
-bindings take precedence over Evil's default bindings in these views; explicit
-user Evil bindings can still override them. Use the arrow keys or `C-n`/`C-p`
-to move between rows. Dashboard actions work directly and in the `h` Transient menu.
-Its action keys match the terminal's `C-c a` suffixes, except `a`: Dashboard
-uses it to attach, while `C-c a a` always opens Dashboard. Both interfaces are
-generated from the same action definitions. Code buffers retain only the global Dashboard/DWIM entry
-points; prompt buffers retain their local submit, attach and return keys.
+Dashboard and review bindings take precedence over Evil's defaults in these
+views. Explicit user bindings can still override them. Use the arrow keys or
+`C-n`/`C-p` to move between rows. Dashboard actions work directly and in the
+`h` Transient menu. Prompt buffers have local submit, attach and return keys.
+
 The table shows Agent, Type, Status and ID. The name column uses up to the space
 available in the window, expanding for long names and shrinking in narrow views.
 Truncated names have an ellipsis; hover for the full text or open Details (`I`).
@@ -224,15 +221,14 @@ still running. Finished records, recovering terminals and agents with other
 statuses, including `error`, appear under All. Narrow windows drop counts first,
 then shorten labels. Hover over a button for its full label and count.
 
-| Dashboard `h` suffix / terminal `C-c a` suffix | Action |
+| Dashboard key or `h` menu suffix | Action |
 |---|---|
-| a | Attach in Dashboard; open Dashboard from the terminal prefix |
-| RET | Attach |
+| a / RET | Attach |
 | v | Observe live without sending input or resizing the agent PTY |
 | N | Start an agent through minibuffer prompts |
 | J | Start for the current Project |
-| s | Compose a prompt |
-| P | DWIM prompt |
+| s | Compose a blank prompt |
+| P | Compose with code from the buffer that opened Dashboard |
 | o | Read an output snapshot |
 | I | Identity, state and parent details |
 | R | Rename the agent's Fleet display name |
@@ -246,9 +242,7 @@ Details and `N` for a new agent. Dashboard also binds `h` (menu), `n/p`, `j/k`, 
 `C-n/C-p` (agent navigation), `g` (refresh), and `q/C-g/Escape` (return).
 Within the menu, `n/p` also navigate and keep the menu open. Only explicit
 navigation updates the pinned menu target; background events cannot redirect
-an action. Dashboard-only keys (directly and in the menu) are `/` (Project filter),
-`H` (history), `g` (refresh) and `q` (return). Project filtering moved from `P`
-to `/` so `P` always means DWIM. Terminal `n/p` suffixes are unbound.
+an action. Use `/` for the Project filter and `H` for history.
 
 Press `C-s` in Dashboard or its `h` menu to find an agent in the current
 view. Search by name, terminal ID, type, Project name or working directory.
@@ -277,12 +271,7 @@ Dashboard refreshes from Core events and keeps the renamed agent selected.
 Attached and read-only viewer buffer names and mode lines follow the same
 display name, including existing viewers after a rename or reconnection.
 Fleet viewer names take precedence over Ghostel's program-title naming.
-The same action is available through `h R` and terminal `C-c a R`.
-
-Existing terminal bindings change from `n` to `N` for a new agent, `N` to `J`
-for Project launch, `p` to `s` for prompt, `i` to `I` for Details, `s` to `i`
-for interrupt, and `k` to `x` for ending a program.
-Restart Emacs after upgrading to replace keymaps already loaded in the session.
+Use `R` or `h R` in Dashboard to rename the selected agent.
 
 Agents are grouped by canonical Project, with disambiguated short headings.
 Linked worktrees share one group; absent Projects have a separate
@@ -348,17 +337,30 @@ Use `RET` to attach, `v` to observe, `p` to compose a prompt, `o` for output,
 or `m` / `d` for Magit status / diff. These actions use the displayed agent
 without another selection prompt and preserve the attached terminal's geometry.
 
-`C-c a P` / `agent-fleet-prompt-dwim` opens an editable prompt with the current
-file and selected line range, including selected text up to 4000 characters.
-In code buffers it prefers a same-Project agent. In Fleet views it uses the
-selected or attached agent without another picker. It never saves files automatically.
-Unsaved text can differ from the file on disk; review the draft before sending.
+Select code and press `s-d` to open Dashboard. Choose the recipient with
+`n` / `p` or `C-s`, then press `P` to compose a prompt for that row.
+Each window remembers the file path and selected line range from the moment
+Dashboard opened. Selections up to 4000 characters also include the text,
+including unsaved edits. Use `s` for a blank draft. Neither action sends text
+until you press `C-c C-c`. Use `C-c C-k` to return to Dashboard and `q` to
+return to the editor.
+
+To pick an agent directly from code, press `C-c P` or run
+`M-x agent-fleet-prompt-dwim`. The minibuffer lists all live Fleet members.
+Agents in the current checkout come first, followed by other worktrees of
+the same Project, then all remaining agents, including those without a Project.
+Search by name, ID, location, type, status or task title. In Fleet views the
+command uses the selected or attached agent without another picker.
+The draft keeps the source file's full path even when the recipient works
+elsewhere. Fleet never saves files automatically. Review unsaved text before
+sending with `C-c C-c`.
 
 Prompt buffers use `C-c C-c` to submit once and enter the agent's terminal after
 Core acknowledges submission. If that agent already has an interactive viewer
 in another window of the same frame, Fleet selects that window and restores
-the prompt's preceding buffer, point and scrolling. Code and terminal windows
-keep their layout and terminal dimensions. Hidden viewers use the current
+the preceding buffer, point and scrolling. A prompt opened through Dashboard
+with source context returns the editing window to the code. Code and terminal
+windows keep their layout and terminal dimensions. Hidden viewers use the current
 window as before. `C-c C-a` follows the same rule without
 sending text; `C-c C-k` returns to the preceding view. Automatic attachment only
 happens while the submitting window still shows the prompt and has focus; it
@@ -410,8 +412,8 @@ current buffer without splitting. Genuine parent-frame resizing still reaches
 the PTY. Arbitrary third-party window commands are outside this geometry
 guarantee. Output is a finite snapshot; `g` refreshes the same pinned agent
 without moving focus or resizing its terminal. Failed refreshes preserve the
-previous snapshot. `C-c a v` / `agent-fleet-observe` instead
-opens a realtime `hc attach --observe` viewer. Interactive and observe viewers
+previous snapshot. Dashboard `v` or `M-x agent-fleet-observe` opens a
+realtime `hc attach --observe` viewer. Interactive and observe viewers
 are reused separately. In an observer, `q` closes the observer client and returns
 to the preceding buffer and position; the agent and any interactive attach
 client keep running. Ordinary interactive attach still sends `q` to the program.
@@ -423,7 +425,7 @@ Fleet does not route server requests, manage external-editor frames or configure
 `EDITOR` / `VISUAL`. Configure the editor where the agent actually runs; changing
 Emacs's environment does not reconfigure an existing Core program. Automatic
 focus restoration and editor cancellation follow Emacs and the CLI's behavior.
-For a new message composed and submitted entirely through Fleet, use terminal `C-c a s`.
+To compose a new message through Fleet, press `s` in Dashboard.
 When upgrading from the editor bridge, remove its require/mode settings and
 restart Emacs after finishing active external edits.
 
@@ -446,7 +448,7 @@ working directory for attachment context, path display and Magit review.
 
 ## Local file attachments
 
-`C-c a f` / `agent-fleet-send-file` attaches a local file of at most 8 MiB through
+Dashboard `f` or `M-x agent-fleet-send-file` attaches a local file of at most 8 MiB through
 `terminal.put`, then opens an unsent prompt containing the acknowledged artifact
 path. It writes a Core-owned artifact, not a checkout file. Submit explicitly
 with `C-c C-c`; history removal also removes these artifacts.

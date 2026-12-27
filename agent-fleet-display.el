@@ -48,14 +48,22 @@
          (entry (car (window-parameter window 'agent-fleet-return-stack))))
     (and entry (eq (car entry) (window-buffer window)))))
 
-(defun agent-fleet-display--window-save (window)
-  "Save WINDOW's buffer and viewing position."
+(defun agent-fleet-display--window-save (window &optional context)
+  "Save WINDOW's buffer and viewing position with optional view CONTEXT."
   (with-current-buffer (window-buffer window)
     (list (current-buffer) (copy-marker (window-point window))
           (copy-marker (window-start window)) (window-hscroll window)
           (window-vscroll window t)
           (agent-fleet-display--row-position (window-point window))
-          (agent-fleet-display--row-position (window-start window)))))
+          (agent-fleet-display--row-position (window-start window))
+          context)))
+
+(defun agent-fleet-display-window-context ()
+  "Return the current view's context while its origin is still live."
+  (when (and (eq (current-buffer) (window-buffer))
+             (agent-fleet-display-window-active-p))
+    (let ((saved (cdar (window-parameter nil 'agent-fleet-return-stack))))
+      (when (buffer-live-p (car saved)) (nth 7 saved)))))
 
 (defun agent-fleet-display--row-position (position)
   "Capture a tabulated row identity and column at POSITION, when present."
@@ -117,13 +125,13 @@
 
 (add-hook 'window-state-change-functions #'agent-fleet-display--restore-after-change t)
 
-(defun agent-fleet-display-window-open (buffer)
-  "Show BUFFER in the selected window, retaining its previous view."
+(defun agent-fleet-display-window-open (buffer &optional context)
+  "Show BUFFER in the selected window, retaining its previous view and CONTEXT."
   (let ((window (selected-window)))
     (unless (eq buffer (window-buffer window))
       (unless (agent-fleet-display-window-active-p window)
         (set-window-parameter window 'agent-fleet-return-stack nil))
-      (let ((saved (agent-fleet-display--window-save window)))
+      (let ((saved (agent-fleet-display--window-save window context)))
         (agent-fleet-display--window-restore
          window (list buffer (with-current-buffer buffer (point)) 1 0 0))
         (set-window-parameter window 'agent-fleet-return-stack

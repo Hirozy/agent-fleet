@@ -168,8 +168,8 @@ The fixture emits a delayed resize frame and then stops producing output."
             (evil-set-initial-state 'special-mode 'motion)
             (evil-mode 1)
             (setq report (concat report "Evil enabled for real GUI command bindings.\n")))
-          (global-set-key (kbd "C-c a") agent-fleet-command-map)
           (global-set-key (kbd "s-d") #'agent-fleet)
+          (global-set-key (kbd "C-c P") #'agent-fleet-prompt-dwim)
           (let ((agent-fleet--last-command nil))
             (should
              (equal (minibuffer-with-setup-hook
@@ -307,15 +307,12 @@ The fixture emits a delayed resize frame and then stops producing output."
               (should (process-live-p process))
               (sit-for 0.4)
               (let ((inhibit-message t)) (ghostel-char-mode))
-              (should (eq (key-binding (kbd "C-c a s")) #'agent-fleet-prompt))
-              (should (eq (key-binding (kbd "C-c a i")) #'agent-fleet-interrupt))
-              (should (eq (key-binding (kbd "C-c a P")) #'agent-fleet-prompt-dwim))
-              (dolist (key '("C-c a a" "s-d"))
-                (call-interactively (key-binding (kbd key)))
-                (should (derived-mode-p 'agent-fleet-mode))
-                (call-interactively (key-binding (kbd "q")))
-                (should (eq (current-buffer) viewer)))
-              (setq report (concat report "Terminal char mode preserves the common prefix and global Dashboard entry keys.\n"))
+              (should-not (keymapp (key-binding (kbd "C-c a"))))
+              (call-interactively (key-binding (kbd "s-d")))
+              (should (derived-mode-p 'agent-fleet-mode))
+              (call-interactively (key-binding (kbd "q")))
+              (should (eq (current-buffer) viewer))
+              (setq report (concat report "Terminal char mode keeps s-d available without a Fleet command prefix.\n"))
               ;; Attach's initial resize reaches Core asynchronously.  Do not
               ;; compare the launch-time headless size with a settled viewer.
               (hc-live-until
@@ -333,7 +330,10 @@ The fixture emits a delayed resize frame and then stops producing output."
                              (delete-minibuffer-contents)
                              (insert "Attached renamed agent")
                              (setq unread-command-events (list ?\r))))))
-                (call-interactively (key-binding (kbd "C-c a R")))
+                (call-interactively (key-binding (kbd "s-d")))
+                (should (agent-fleet-dashboard--goto address))
+                (call-interactively (key-binding (kbd "R")))
+                (call-interactively (key-binding (kbd "q")))
                 (hc-live-until (lambda () (equal (buffer-name viewer) "*agent:Attached renamed agent*")))
                 (should (eq (window-buffer) viewer))
                 (should (eq (get-buffer-process viewer) process))
@@ -347,7 +347,7 @@ The fixture emits a delayed resize frame and then stops producing output."
               (agent-fleet)
               (execute-kbd-macro (kbd "h a"))
               (should (eq (current-buffer) viewer))
-              (setq report (concat report "Dashboard a and menu a attach; C-c a a still opens Dashboard.\n"))
+              (setq report (concat report "Dashboard a and menu a attach to the same viewer.\n"))
               (agent-fleet-attach reference)
               (should (eq viewer (current-buffer)))
               (let ((redraws 0)
@@ -588,8 +588,14 @@ The fixture emits a delayed resize frame and then stops producing output."
                   (kill-buffer form)
                   (set-buffer (window-buffer))))
               (setq report (concat report "Prompt acknowledgement attaches from Dashboard and auxiliary views, retaining text and PTY geometry.\n"))
-              ;; DWIM from code must reuse the terminal beside it, not duplicate it.
+              ;; Select the viewer outside this Project despite a local match.
               (let* ((code-buffer (generate-new-buffer " *Fleet DWIM source*"))
+                     (repo (expand-file-name "project" root))
+                     (local (herdr-core-request
+                             "terminal.run"
+                             (list :argv ["sh" "-c" "sleep 30"] :cwd repo
+                                   :no_parent t :labels '(:fleet.role "agent"))))
+                     (local-id (plist-get local :address))
                      (left (selected-window)) (right (split-window-right))
                      form before geometry position start size-events
                      (herdr-core-event-hook
@@ -600,7 +606,9 @@ The fixture emits a delayed resize frame and then stops producing output."
                             herdr-core-event-hook)))
                 (unwind-protect
                     (progn
+                      (hc-live-until (lambda () (herdr-core-terminal local-id)))
                       (switch-to-buffer code-buffer)
+                      (setq default-directory (file-name-as-directory repo))
                       (dotimes (n 100) (insert (format "source line %d\n" n)))
                       (goto-char (point-min))
                       (forward-line 40)
@@ -619,10 +627,29 @@ The fixture emits a delayed resize frame and then stops producing output."
                       (setq before (herdr-core-request "terminal.get" (list :terminal address))
                             geometry (mapcar #'window-edges (list left right))
                             start (window-start left) size-events nil)
-                      (cl-letf (((symbol-function 'agent-fleet-read-agent) (lambda () reference)))
-                        (call-interactively (key-binding (kbd "C-c a P"))))
+                      (minibuffer-with-setup-hook
+                          (lambda ()
+                            (should (string-prefix-p
+                                     (format "[%s]" local-id)
+                                     (car (all-completions "" minibuffer-completion-table))))
+                            (insert "renamed agent")
+                            (setq unread-command-events (list ?\t ?\r)))
+                        (call-interactively (key-binding (kbd "C-c P"))))
+                      (should (equal agent-fleet-target reference))
+                      (setq form (current-buffer))
+                      (call-interactively (key-binding (kbd "C-c C-k")))
+                      (kill-buffer form)
+                      (should (eq (current-buffer) code-buffer))
+                      (should-not (key-binding (kbd "C-c a")))
+                      (let ((transient-mark-mode t))
+                        (push-mark (line-end-position) t t)
+                        (call-interactively (key-binding (kbd "s-d"))))
+                      (should (agent-fleet-dashboard--goto address))
+                      (execute-kbd-macro (kbd "h P"))
                       (setq form (current-buffer))
                       (should (derived-mode-p 'agent-fleet-prompt-mode))
+                      (should (equal agent-fleet-target reference))
+                      (should (equal (buffer-string) "Lines: 41-41\n\nsource line 40\n\n"))
                       (insert "split-window-dwim")
                       (select-frame-set-input-focus origin)
                       (sit-for 0.1)
@@ -642,8 +669,9 @@ The fixture emits a delayed resize frame and then stops producing output."
                   (select-window right)
                   (delete-other-windows)
                   (kill-buffer code-buffer)
-                  (when (buffer-live-p form) (kill-buffer form))))
-              (setq report (concat report "Split-window DWIM restores code, point and scroll; reuses the right viewer without PTY resize events.\n"))
+                  (when (buffer-live-p form) (kill-buffer form))
+                  (herdr-core-request "terminal.kill" (list :terminal local-id))))
+              (setq report (concat report "Editor C-c P selects outside the Project. Editor s-d and Dashboard h P bring the region to the right viewer and restore code without resizing.\n"))
               (agent-fleet-cleanup)
               (let ((child (selected-frame))
                     (item (get-text-property (point) 'fleet-cleanup-item)))

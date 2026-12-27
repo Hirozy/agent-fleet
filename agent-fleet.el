@@ -465,6 +465,11 @@ Only follow the agent while the submitting window remains selected and focused."
           (if-let* ((window (agent-fleet-attach--reuse-visible agent-fleet-target)))
               (progn
                 (agent-fleet-view-quit)
+                ;; A successful jump to a neighboring viewer ends the code
+                ;; review path.  Cancelling a draft still returns one level.
+                (when (and (derived-mode-p 'agent-fleet-mode)
+                           (agent-fleet-display-window-context))
+                  (agent-fleet-view-quit))
                 (select-window window)
                 (set-buffer (window-buffer window)))
             (agent-fleet-attach agent-fleet-target)))
@@ -700,46 +705,5 @@ are unchanged.  Revalidate the pinned identity after reading input."
                    (if impact (format " and %s" (mapconcat #'agent-fleet-name impact ", ")) "")))
       (agent-fleet--control-request 'end (agent-fleet-resolve reference t)))))
 
-(defconst agent-fleet--action-groups
-  '(("Session"
-     ("a" "Dashboard" agent-fleet agent-fleet-attach "Attach")
-     ("N" "New agent" agent-fleet-start-minibuffer agent-fleet-dashboard-start)
-     ("J" "New in Project" agent-fleet-start-for-project)
-     ("RET" "Attach" agent-fleet-attach)
-     ("v" "Observe" agent-fleet-observe))
-    ("Agent"
-     ("s" "Prompt" agent-fleet-prompt)
-     ("P" "DWIM prompt" agent-fleet-prompt-dwim)
-     ("o" "Output" agent-fleet-show-output)
-     ("I" "Details" agent-fleet-details)
-     ("R" "Rename" agent-fleet-rename)
-     ("i" "Interrupt" agent-fleet-interrupt)
-     ("x" "End program" agent-fleet-kill))
-    ("Tools"
-     ("m" "Magit status" agent-fleet-magit-status)
-     ("d" "Diff" agent-fleet-magit-diff)
-     ("c" "Cleanup review" agent-fleet-cleanup)
-     ("f" "Send file" agent-fleet-send-file)
-     ("+" "Include terminal" agent-fleet-adopt agent-fleet-dashboard-adopt)))
-  "Shared terminal and Dashboard actions.
-Each entry is (KEY LABEL COMMAND [DASHBOARD-COMMAND DASHBOARD-LABEL]).
-Dashboard overrides supply launch defaults and its explicit `a' attach shortcut.")
-
-;;;###autoload (autoload 'agent-fleet-command-map "agent-fleet" nil t 'keymap)
-(defvar agent-fleet-command-map
-  (let ((map (make-sparse-keymap)))
-    (define-key map (kbd "a") #'agent-fleet)
-    (define-key map (kbd "P") #'agent-fleet-prompt-dwim)
-    map)
-  "Opt-in global prefix: Dashboard and code-context prompt only.")
-(fset 'agent-fleet-command-map agent-fleet-command-map)
-(defvar agent-fleet-terminal-command-map
-  (let ((map (make-sparse-keymap)))
-    (set-keymap-parent map agent-fleet-command-map)
-    (dolist (group agent-fleet--action-groups)
-      (dolist (action (cdr group))
-        (define-key map (kbd (car action)) (nth 2 action))))
-    map)
-  "Complete buffer-local prefix for attached agents.")
 (provide 'agent-fleet)
 ;;; agent-fleet.el ends here

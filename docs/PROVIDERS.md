@@ -30,7 +30,7 @@ or completion behavior for a real model turn.
 (agent-fleet-start '("pi") :cwd "/path/to/repo" :display t)
 ```
 
-Alternatively use `C-c a N`. These commands must be available on the machine
+Alternatively, press `N` in Dashboard. These commands must be available on the machine
 where Core starts the process. Fleet offers command names, not provider
 installation, authentication, or automatic hook configuration.
 

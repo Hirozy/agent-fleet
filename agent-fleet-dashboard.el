@@ -564,13 +564,31 @@ With CONFIGURE, also ask for optional launch settings."
                    :scope (list :target (when (tabulated-list-get-id)
                                           (agent-fleet-dashboard--target)))))
 
-(dolist (group (reverse agent-fleet--action-groups))
-  (transient-insert-suffix 'agent-fleet-dashboard-help '(0 0)
-    (vconcat (list (car group))
-             (mapcar (lambda (action)
-                       (list (car action) (or (nth 4 action) (cadr action))
-                             (or (nth 3 action) (nth 2 action))))
-                     (cdr group)))))
+(defconst agent-fleet-dashboard--action-groups
+  '(("Session"
+     ("a" "Attach" agent-fleet-dashboard-attach)
+     ("N" "New agent" agent-fleet-dashboard-start)
+     ("J" "New in Project" agent-fleet-start-for-project)
+     ("RET" "Attach" agent-fleet-dashboard-attach)
+     ("v" "Observe" agent-fleet-observe))
+    ("Agent"
+     ("s" "Blank prompt" agent-fleet-prompt)
+     ("P" "Prompt with code" agent-fleet-prompt-dwim)
+     ("o" "Output" agent-fleet-show-output)
+     ("I" "Details" agent-fleet-details)
+     ("R" "Rename" agent-fleet-rename)
+     ("i" "Interrupt" agent-fleet-interrupt)
+     ("x" "End program" agent-fleet-kill))
+    ("Tools"
+     ("m" "Magit status" agent-fleet-magit-status)
+     ("d" "Diff" agent-fleet-magit-diff)
+     ("c" "Cleanup review" agent-fleet-cleanup)
+     ("f" "Send file" agent-fleet-send-file)
+     ("+" "Include terminal" agent-fleet-dashboard-adopt)))
+  "Dashboard actions shared by direct bindings and the Transient menu.")
+
+(dolist (group (reverse agent-fleet-dashboard--action-groups))
+  (transient-insert-suffix 'agent-fleet-dashboard-help '(0 0) (vconcat group)))
 
 (defvar agent-fleet-mode-map
   (let ((map (make-sparse-keymap)))
@@ -582,16 +600,15 @@ With CONFIGURE, also ask for optional launch settings."
     (transient-insert-suffix 'agent-fleet-dashboard-help "H"
       (list key (capitalize (or status "all states")) command))))
 ;; Direct actions and the menu share the same definitions and target semantics.
-(dolist (group agent-fleet--action-groups)
+(dolist (group agent-fleet-dashboard--action-groups)
   (dolist (action (cdr group))
-    (define-key agent-fleet-mode-map (kbd (car action)) (or (nth 3 action) (nth 2 action)))))
+    (define-key agent-fleet-mode-map (kbd (car action)) (nth 2 action))))
 (dolist (pair '(("C-s" . agent-fleet-dashboard-search)
                 ("A" . agent-fleet-dashboard-all-local)
                 ("/" . agent-fleet-dashboard-project)
                 ("H" . agent-fleet-dashboard-history)))
   (define-key agent-fleet-mode-map (kbd (car pair)) (cdr pair)))
-(dolist (pair '(("a" . agent-fleet-dashboard-attach) ("RET" . agent-fleet-dashboard-attach)
-                ("h" . agent-fleet-dashboard-help)
+(dolist (pair '(("h" . agent-fleet-dashboard-help)
                 ("<left>" . agent-fleet-dashboard--previous-status)
                 ("<right>" . agent-fleet-dashboard--next-status)
                 ("g" . agent-fleet-dashboard-refresh) ("q" . agent-fleet-dashboard-quit)
@@ -630,6 +647,8 @@ With CONFIGURE, also ask for optional launch settings."
                    (selected-window)))
          (buffer (agent-fleet-dashboard--for-window window t))
          (previous (current-buffer))
+         (context (unless (or agent-fleet-target agent-fleet-target-function)
+                    (agent-fleet-project--prompt-context)))
          (origin-directory default-directory)
          (project (unless (derived-mode-p 'agent-fleet-mode)
                     (if agent-fleet-target
@@ -647,7 +666,7 @@ With CONFIGURE, also ask for optional launch settings."
     (when child
       (select-frame-set-input-focus (agent-fleet-display-origin-frame child))
       (agent-fleet-display-window-open previous))
-    (agent-fleet-display-window-open buffer)
+    (agent-fleet-display-window-open buffer context)
     (when child (agent-fleet-display-close-auxiliary-frame child))
     buffer))
 
