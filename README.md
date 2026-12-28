@@ -4,6 +4,11 @@ Agent Fleet brings local herdr-core coding agents into Emacs. Core owns terminal
 processes and reported status. Emacs provides launch, prompts, attention,
 terminal attachment, code review and finished-history cleanup.
 
+![Agent Fleet in Emacs showing atlas-api and atlas-web, with agents grouped under their main checkouts and three linked Git worktrees](docs/images/dashboard.png)
+
+*Two projects and three linked worktrees with sample agent statuses.
+The selected agent, `retry-client`, runs in the `retry-policy` worktree of `atlas-api`.*
+
 ## Requirements
 
 - Emacs 29.1 or newer.
@@ -305,9 +310,7 @@ column titles, wrapping between All and Idle. You can also click a filter or
 press its number. Both arrows and numbers work in the Dashboard and its `h`
 menu. A star marks the active filter.
 
-```text
-[1 All (8)]  [2 Working (3)]  [*3 Done (2)]  [4 Blocked (2)]  [5 Idle (1)]
-```
+![Dashboard filtered to three working agents across two projects, with the h menu showing available commands](docs/images/dashboard-commands.png)
 
 Counts follow the current Project, Fleet membership (`A`) and history (`H`)
 settings. They update as Core reports changes, even while another status is
@@ -481,6 +484,8 @@ is reused for each Core/terminal identity. Attachment replaces the origin
 window without splitting. Killing its buffer or process detaches the viewer,
 preserving the agent.
 
+![Emacs editing retry.py on the left and an attached Pi terminal on the right showing five passing tests in the retry-policy worktree](docs/images/attached-terminal.png)
+
 The viewer is refreshed when displayed again (including in an unselected window),
 when its window is selected, when its frame regains focus, on repeated attachment,
 or when a visible terminal window changes size (for example, closing a Magit split).
@@ -544,6 +549,11 @@ working directory for attachment context, path display and Magit review.
 ```elisp
 (agent-fleet-start '("claude") :cwd "/code/worker")
 ```
+
+Press `d` in Dashboard to review the selected agent's checkout in Magit.
+Here the diff and the attached Pi terminal both show `retry-policy`.
+
+![Magit showing the retry-policy diff beside the attached agent's Git status and diff summary for the same worktree](docs/images/worktree-review.png)
 
 ## Local file attachments
 
