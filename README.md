@@ -163,19 +163,12 @@ press `r` (**Attach in Rex**). You can also run `M-x agent-fleet-attach-rex`
 from an attached terminal or Details. From a regular buffer, the command
 prompts for a live Fleet agent.
 
-Fleet opens `hc attach` in a local Rex session named after the agent's Project.
-The main checkout and linked Git worktrees share that session. Each agent gets
-its own window, started in the agent's actual working directory. Agents outside
-any Project share the `No Project` session. Fleet reuses a matching session or
-creates one as needed. If this Emacs already uses the name for another Project,
-Fleet adds parent directories to distinguish the new Project.
+Each press of `r` opens a new Rex window running `hc attach` for the same
+agent. Your Emacs window stays in place. Use Rex to switch between viewers.
 
-Pressing `r` again focuses the existing Rex viewer and leaves your Emacs window
-in place. If this Emacs opened the viewer in the old `agent-fleet` session,
-`r` moves its window to the Project session. The running client keeps its
-original directory and scrollback. Fleet leaves windows with multiple blocks
-alone. After an Emacs restart, Fleet loses the viewer and Project mappings.
-It cannot safely move an old window by title and may open another viewer.
+Fleet finds or creates a local Rex session named after the Project. The main
+checkout and linked worktrees share a session. Each window starts in the
+agent's actual working directory. Agents without a Project share `No Project`.
 
 To open new agents in Rex automatically, enable this option (off by default).
 
@@ -183,17 +176,17 @@ To open new agents in Rex automatically, enable this option (off by default).
 (setq agent-fleet-auto-attach-rex t)
 ```
 
-Start normally with Dashboard `N`, Projectile or **Start & attach**. Each new
-agent gets a window labeled `[t7] name`. Automatic attachment preserves the
+Start normally with Dashboard `N`, Projectile or **Start & attach**. Automatic
+attachment adds a window labeled `[t7] name` without switching away from the
 active Rex window. Background launches, unsent initial tasks and regular
-Emacs reattachment skip automatic Rex attachment. Lisp callers can pass
+Emacs reattachment skip this step. Lisp callers can pass
 `:attach-rex nil` to `agent-fleet-start` to skip it for one launch.
 
 Both viewers share input and terminal size. Switching between differently
 sized clients can cause a redraw. Closing a viewer leaves the agent running.
 
-Rex errors leave Emacs attachment and the running agent intact. Check
-`M-x agent-fleet-control-results` for details. If multiple Rex sessions
+Rex errors leave Emacs attachment and the running agent intact. For automatic
+attachment errors, check `M-x agent-fleet-control-results`. If multiple Rex sessions
 share the target name, rename the duplicates before attaching. If you set
 `REX_SERVER`, use a local Unix socket.
 
@@ -275,7 +268,7 @@ then shorten labels. Hover over a button for its full label and count.
 | Dashboard key or `h` menu suffix | Action |
 |---|---|
 | a / RET | Attach |
-| r | Open or focus the agent in [Rex](#open-an-agent-in-rex) |
+| r | Attach in a new [Rex](#open-an-agent-in-rex) window |
 | v | Observe live without sending input or resizing the agent PTY |
 | N | Start an agent through minibuffer prompts |
 | J | Start for the current Project |
@@ -566,7 +559,7 @@ There is no automatic retry and no worktree cleanup.
 - `make test-live`: fresh temporary Core session/config/state; validates events,
   reconnect, history removal, parent/child termination and local file attachments.
   With `rex` installed it also tests Project grouping, worktree directories,
-  viewer reuse and legacy window moves on an isolated Rex server.
+  input and detachment on an isolated Rex server.
   Set `FLEET_TEST_HC`
   when hc is outside PATH.
 - `make test-optional OPTIONAL_LOAD_PATH='-L /path/to/evil -L /path/to/goto-chg'`:

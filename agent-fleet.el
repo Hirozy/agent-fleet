@@ -14,7 +14,7 @@
 (defcustom agent-fleet-commands '("claude" "codex" "pi")
   "Commands offered alongside Core templates." :type '(repeat string) :group 'agent-fleet)
 (defcustom agent-fleet-auto-attach-rex nil
-  "Also open newly launched agents in the local Rex session `agent-fleet'.
+  "Also open newly launched agents in their project's local Rex session.
 Requires the rex CLI.  Explicit background launches skip both viewers."
   :type 'boolean :group 'agent-fleet)
 (defvar agent-fleet--last-command nil)
@@ -31,7 +31,7 @@ Requires the rex CLI.  Explicit background launches skip both viewers."
 (autoload 'agent-fleet "agent-fleet-dashboard" nil t)
 (autoload 'agent-fleet-attach "agent-fleet-attach" nil t)
 (autoload 'agent-fleet-attach-rex "agent-fleet-rex" nil t)
-(autoload 'agent-fleet-rex--enqueue "agent-fleet-rex")
+(autoload 'agent-fleet-rex--after-launch "agent-fleet-rex")
 (autoload 'agent-fleet-cleanup "agent-fleet-cleanup" nil t)
 (autoload 'agent-fleet-start-for-project "agent-fleet-project" nil t)
 (autoload 'agent-fleet-prompt-dwim "agent-fleet-project" nil t)
@@ -256,9 +256,9 @@ a successfully started terminal."
                     (herdr-core-local-address-p (plist-get record :address))
                     (or (null (plist-get record :first_message))
                         (eq (plist-get (plist-get record :first_message) :sent) t)))
-           (condition-case problem
-               (agent-fleet-rex--enqueue (agent-fleet-reference record))
-             (error (message "Rex viewer unavailable: %s" (error-message-string problem)))))
+           ;; Run outside the Core response handler.
+           (run-at-time 0 nil #'agent-fleet-rex--after-launch
+                        (agent-fleet-reference record) herdr-core--control))
          (when (and (null err) (fboundp 'agent-fleet-dashboard-focus))
            (agent-fleet-dashboard-focus (plist-get record :address) window))
          (if callback (funcall callback record err)
