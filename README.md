@@ -135,9 +135,13 @@ agent's exact working directory, including subdirectories.
 ```
 
 These calls return asynchronous request IDs. Fleet starts independent root
-terminals with `keep` and automatic removal disabled. A first message that
-was not sent is reported; the already-started program is preserved. Inspect
-Details and open Prompt to explicitly submit again.
+terminals with Core recovery enabled (`keep=true`), even without Herdr App.
+After unexpected program loss, Core may resume the agent or open a shell.
+Normal exits and explicit kills are final. Fleet retains finished terminal
+records and output for review until cleanup (`rm=false`).
+
+If Core could not deliver the first message, Fleet reports the failure and
+leaves the program running. Inspect Details and open Prompt to submit again.
 
 Fleet marks its agents with `fleet.role=agent`. Use `agent-fleet-adopt` to
 include an external terminal, or set the label through Core. Descendants of

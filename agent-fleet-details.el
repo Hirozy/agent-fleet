@@ -84,7 +84,7 @@
     (when parent
       (agent-fleet-details--field "Ends with parent" (if (eq (plist-get record :die_with_parent) t) "Yes" "No")))
     (agent-fleet-details--field "On program loss" (if (eq (plist-get record :keep) t)
-                                                "Replace with a shell" "No replacement"))
+                                                "Attempt recovery" "No replacement"))
     (when-let* ((first (plist-get record :first_message)))
       (agent-fleet-details--section "Initial task")
       (agent-fleet-details--field "Submission" (pcase (plist-get first :sent)

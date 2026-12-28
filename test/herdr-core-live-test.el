@@ -94,11 +94,14 @@
 
 (ert-deftest hc-live-finished-history-and-reconnect ()
   (hc-live-isolated
-    (let* ((result (herdr-core-request
-                    "terminal.run"
-                    '(:argv ["sh" "-c" "printf fleet-output; sleep 0.3"]
-                      :no_parent t :labels (:fleet.role "agent"))))
-           (address (plist-get result :address)))
+    (let ((agent-fleet-herdr-app-spaces nil) result failure address)
+      (agent-fleet-start '("sh" "-c" "printf fleet-output; sleep 0.3") :cwd root
+                         :callback (lambda (r err) (setq result r failure err)))
+      (hc-live-until (lambda () (or result failure)))
+      (should-not failure)
+      (should (eq (plist-get result :keep) t))
+      (should (eq (plist-get result :rm) :false))
+      (setq address (plist-get result :address))
       (let ((wait (herdr-core-request "terminal.wait" (list :terminal address :timeout 5) 10)))
         (should (eq (plist-get wait :ended) t))
         (should (equal (plist-get wait :reason) "exit")))

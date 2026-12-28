@@ -200,6 +200,7 @@ When supplied, DESCRIBE formats each record as a unique completion candidate."
 (cl-defun agent-fleet-start (argv &key (cwd default-directory) name task configure display
                                 labels callback)
   "Start agent ARGV in CWD, optionally named NAME.
+Enable Core recovery on program loss and retain finished terminal history.
 TASK is an initial task for a Core template; CONFIGURE opens a start form.
 DISPLAY opens the Dashboard for programmatic calls.
 Interactive calls use minibuffer prompts and attach after a successful launch;
@@ -228,7 +229,7 @@ a successfully started terminal."
            (name (or name (agent-fleet--name cwd)))
            (window (selected-window))
            (params (list :argv (vconcat argv (and task (list task))) :cwd cwd :name name
-                         :no_parent t :wait :false :keep :false :rm :false
+                         :no_parent t :wait :false :keep t :rm :false
                          :labels (agent-fleet-space--launch-labels cwd labels))))
       (when display (agent-fleet))
       (message "Starting %s…" name)

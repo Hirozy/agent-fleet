@@ -42,7 +42,8 @@ routed identities are rejected rather than reinterpreted as local addresses.
 
 Runtime state is live or finished. Reported work status can be absent or any
 program-provided word. done is not finished. A kept terminal lost during
-recovery can remain live without a process. Fleet starts agents with keep=false.
+recovery can remain live without a process. Fleet enables Core recovery at
+launch and leaves existing terminals' recovery settings unchanged.
 
 events.subscribe returns seq and terminals. Its callback installs the snapshot
 before subsequent notifications in the same process chunk. Snapshot validation
@@ -61,7 +62,7 @@ The reply must match that identity and is not inserted into the event cache.
 
 | Operation | Method |
 |---|---|
-| Start root agent | terminal.run, no_parent=true, keep=false, rm=false |
+| Start root agent | terminal.run, no_parent=true, wait=false, keep=true, rm=false |
 | Optional desktop placement | terminal.run labels herdr.space and fleet.space-root |
 | Templates | templates.list |
 | Explicitly include external agent | terminal.label, fleet.role=agent |

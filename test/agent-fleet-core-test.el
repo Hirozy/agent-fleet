@@ -950,10 +950,12 @@
         (should (equal (plist-get result :first_message) '(:sent :false :reason "not_ready")))
         (should (equal method "terminal.run"))
         (should (eq (plist-get params :no_parent) t))
+        (should (eq (plist-get params :keep) t))
         (should (eq (plist-get params :rm) :false))))))
 
 (ert-deftest fleet-details-preserves-separate-targets-and-local-actions ()
-  (fleet-test-model (list (fleet-test-agent "t1") (fleet-test-agent "t2" "finished"))
+  (fleet-test-model (list (plist-put (fleet-test-agent "t1") :keep t)
+                          (fleet-test-agent "t2" "finished"))
     (let (buffers)
       (unwind-protect
           (cl-letf (((symbol-function 'agent-fleet-present-buffer) (lambda (buffer &rest _) buffer))
@@ -968,6 +970,7 @@
               (with-current-buffer first
                 (should (equal (agent-fleet-current-target) (agent-fleet-reference (herdr-core-terminal "t1"))))
                 (should (string-match-p "Runtime +live" (buffer-string)))
+                (should (string-match-p "On program loss +Attempt recovery" (buffer-string)))
                 (should (string-match-p "Reported work +unreported" (buffer-string)))
                 (should (string-match-p "Project +—" (buffer-string)))
                 (push (call-interactively (key-binding (kbd "p"))) buffers)
