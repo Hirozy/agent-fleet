@@ -163,12 +163,19 @@ press `r` (**Attach in Rex**). You can also run `M-x agent-fleet-attach-rex`
 from an attached terminal or Details. From a regular buffer, the command
 prompts for a live Fleet agent.
 
-Fleet opens `hc attach` in the local Rex session named `agent-fleet`, creating
-the session if needed. Open that session in Rex to see the selected window.
-Your Emacs window stays in place. Repeating the command focuses the same
-Rex viewer if this Emacs instance opened it and the block still exists.
-After restarting Emacs, the first attachment can create another window.
-If you set `REX_SERVER`, use a local Unix socket.
+Fleet opens `hc attach` in a local Rex session named after the agent's Project.
+The main checkout and linked Git worktrees share that session. Each agent gets
+its own window, started in the agent's actual working directory. Agents outside
+any Project share the `No Project` session. Fleet reuses a matching session or
+creates one as needed. If this Emacs already uses the name for another Project,
+Fleet adds parent directories to distinguish the new Project.
+
+Pressing `r` again focuses the existing Rex viewer and leaves your Emacs window
+in place. If this Emacs opened the viewer in the old `agent-fleet` session,
+`r` moves its window to the Project session. The running client keeps its
+original directory and scrollback. Fleet leaves windows with multiple blocks
+alone. After an Emacs restart, Fleet loses the viewer and Project mappings.
+It cannot safely move an old window by title and may open another viewer.
 
 To open new agents in Rex automatically, enable this option (off by default).
 
@@ -187,7 +194,8 @@ sized clients can cause a redraw. Closing a viewer leaves the agent running.
 
 Rex errors leave Emacs attachment and the running agent intact. Check
 `M-x agent-fleet-control-results` for details. If multiple Rex sessions
-share the name `agent-fleet`, rename the duplicates before attaching.
+share the target name, rename the duplicates before attaching. If you set
+`REX_SERVER`, use a local Unix socket.
 
 ### Show Fleet agents in Herdr App
 
@@ -557,7 +565,8 @@ There is no automatic retry and no worktree cleanup.
   dispatch, lifecycle safety and presentation regressions.
 - `make test-live`: fresh temporary Core session/config/state; validates events,
   reconnect, history removal, parent/child termination and local file attachments.
-  With `rex` installed it also tests two viewers on an isolated Rex server.
+  With `rex` installed it also tests Project grouping, worktree directories,
+  viewer reuse and legacy window moves on an isolated Rex server.
   Set `FLEET_TEST_HC`
   when hc is outside PATH.
 - `make test-optional OPTIONAL_LOAD_PATH='-L /path/to/evil -L /path/to/goto-chg'`:
