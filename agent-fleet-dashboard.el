@@ -434,7 +434,7 @@ With CONFIGURE, also ask for optional launch settings."
 
 ;;;###autoload
 (defun agent-fleet-dashboard-adopt ()
-  "Include the selected terminal in all-local view, or open the usual picker."
+  "Adopt the selected terminal as a Fleet agent or open the picker."
   (interactive)
   (if (not agent-fleet-dashboard--all-local)
       (call-interactively #'agent-fleet-adopt)
@@ -443,7 +443,7 @@ With CONFIGURE, also ask for optional launch settings."
       (if (agent-fleet-managed-p record)
           (message "%s is already in Fleet" (agent-fleet-name record))
         (agent-fleet-adopt target)
-        (message "Included %s [%s] in Fleet" (agent-fleet-name record) (plist-get record :address))))))
+        (message "Adopted %s [%s]" (agent-fleet-name record) (plist-get record :address))))))
 
 (defun agent-fleet-dashboard-project ()
   "Toggle the current row's Project filter."
@@ -582,8 +582,8 @@ With CONFIGURE, also ask for optional launch settings."
      ("m" "Magit status" agent-fleet-magit-status)
      ("d" "Diff" agent-fleet-magit-diff)
      ("c" "Cleanup review" agent-fleet-cleanup)
-     ("f" "Send file" agent-fleet-send-file)
-     ("+" "Include terminal" agent-fleet-dashboard-adopt)))
+     ("F" "Send file" agent-fleet-send-file)
+     ("+" "Adopt agent" agent-fleet-dashboard-adopt)))
   "Dashboard actions shared by direct bindings and the Transient menu.")
 
 (dolist (group (reverse agent-fleet-dashboard--action-groups))

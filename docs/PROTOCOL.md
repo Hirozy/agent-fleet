@@ -90,7 +90,7 @@ launch or window creation after a failure.
 | Start root agent | terminal.run, no_parent=true, wait=false, keep=true, rm=false |
 | Optional desktop placement | terminal.run labels herdr.space and fleet.space-root |
 | Templates | templates.list |
-| Explicitly include external agent | terminal.label, fleet.role=agent |
+| Adopt agent | terminal.label, fleet.role=agent |
 | Rename Fleet display name | terminal.label, fleet.name; original Core name unchanged |
 | Fresh terminal query | terminal.get |
 | Inventory including finished | terminal.list, all=true |

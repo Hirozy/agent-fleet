@@ -270,11 +270,11 @@ a successfully started terminal."
 
 ;;;###autoload
 (defun agent-fleet-adopt (target)
-  "Explicitly include terminal TARGET as a Fleet agent.
+  "Adopt local Core terminal TARGET as a Fleet agent.
 TARGET may be an address or a pinned identity; interactive selection pins it."
   (interactive
    (progn (herdr-core-connect)
-          (list (agent-fleet--read-target (herdr-core-terminals) "Include terminal: "))))
+          (list (agent-fleet--read-target (herdr-core-terminals) "Adopt agent: "))))
   (let* ((record (agent-fleet-resolve target t))
          (identity (herdr-core-identity record))
          (address (plist-get record :address))

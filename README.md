@@ -65,7 +65,7 @@ Fleet prefix binding from your configuration when upgrading.
 | Editor buffer | Dashboard | Action |
 |---|---|---|
 | `C-c P` | `P` | Draft a prompt with the file path and selected code |
-| `C-c F` | `f` | [Attach a local file](#local-file-attachments) to a prompt |
+| `C-c F` | `F` | [Attach a local file](#local-file-attachments) to a prompt |
 
 Dashboard and other Fleet views open in the selected Emacs window without
 creating a frame or split.
@@ -93,7 +93,7 @@ Reconnect and attach use that same endpoint. Configuration changes apply after
 an explicit disconnect/reconnect. `M-x herdr-core-disconnect` detaches Fleet;
 it does not stop Core or any program. No Fleet command stops the Core server.
 
-## Start and include agents
+## Start and adopt agents
 
 `M-x agent-fleet-start` asks for a command or [template](#herdr-core-templates)
 and a working directory, then attaches after successful startup. Interactive Project launch
@@ -163,8 +163,8 @@ If Core could not deliver the first message, Fleet reports the failure and
 leaves the program running. Inspect Details and open Prompt to submit again.
 
 Fleet marks its agents with `fleet.role=agent`. Use `agent-fleet-adopt` to
-include an external terminal, or set the label through Core. Descendants of
-included agents appear as helpers unless explicitly marked as agents.
+adopt a local Core terminal, or set the label through Core. Descendants of
+adopted agents appear as helpers unless explicitly marked as agents.
 A missing status does not mean a terminal is safe to discard.
 Agent selection and adoption show names, addresses and
 status, and pin the offered terminal identity before the selection prompt opens.
@@ -345,7 +345,7 @@ then shorten labels. Hover over a button for its full label and count.
 | m / d | Magit status / working-tree diff |
 | i / x | Interrupt / explicitly end a program |
 | c | Review finished-history cleanup |
-| f / + | Send a file / include a terminal |
+| F / + | Send a file / adopt an agent |
 
 All action keys in the table work directly in Dashboard, including `I` for
 Details and `N` for a new agent. Dashboard also binds `h` (menu), `n/p`, `j/k`, up/down arrows and
@@ -363,7 +363,7 @@ finished agents.
 
 Press `A` to show all local Core terminals, including agents launched outside
 Fleet and ordinary shells. A leading `+` marks a terminal outside Fleet.
-Select its row with `n/p` or `C-s`, then press `+` to adopt it in place.
+Select its row with `n/p` or `C-s`, then press `+` (**Adopt agent**).
 Fleet checks that Core acknowledged the ownership label on the terminal you
 selected. If Core reconnects and the ID now belongs to another terminal,
 refresh the Dashboard and select the intended row again.
@@ -568,7 +568,7 @@ Here the diff and the attached Pi terminal both show `retry-policy`.
 ## Local file attachments
 
 From an editor buffer, press `C-c F` or run `M-x agent-fleet-send-file` and
-choose a live agent. In Dashboard, press `f` to use the selected agent.
+choose a live agent. In Dashboard, press `F` to use the selected agent.
 
 Choose a local file of up to 8 MiB. Fleet immediately uploads the saved
 contents from disk through `terminal.put`. Once Core confirms the upload,
@@ -578,7 +578,7 @@ until the terminal's history is removed. The checkout stays unchanged.
 
 Fleet supports local terminals only. Remote creation, machine management,
 remote Project mapping and remote code review are not supported. Use Core's
-own tools for remote sessions. Include terminal only lists local Core terminals.
+own tools for remote sessions. **Adopt agent** lists only local Core terminals.
 
 ## End programs and clean history
 
