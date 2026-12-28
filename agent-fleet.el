@@ -44,11 +44,9 @@
 
 (defun agent-fleet-call-with-presentation (function)
   "Call presentation FUNCTION through the current view's origin handler."
-  (cond ((agent-fleet-display-window-active-p)
-         (agent-fleet-display-window-call function))
-        (agent-fleet-presentation-function
-         (funcall agent-fleet-presentation-function function))
-        (t (funcall function))))
+  (if agent-fleet-presentation-function
+      (funcall agent-fleet-presentation-function function)
+    (agent-fleet-display-window-call function)))
 
 (defun agent-fleet-label (terminal key)
   "Read label KEY from TERMINAL."
@@ -228,7 +226,7 @@ a successfully started terminal."
       (user-error "Initial task requires a Core template"))
     (let* ((cwd (file-truename cwd))
            (name (or name (agent-fleet--name cwd)))
-           (window (frame-selected-window (agent-fleet-display-origin-frame)))
+           (window (selected-window))
            (params (list :argv (vconcat argv (and task (list task))) :cwd cwd :name name
                          :no_parent t :wait :false :keep :false :rm :false
                          :labels (agent-fleet-space--launch-labels cwd labels))))
@@ -293,23 +291,10 @@ The Core artifact is removed with its terminal history; no checkout is written."
         (signal 'herdr-core-uncertain '(:reason invalid-file-acknowledgement)))
       (agent-fleet-prompt reference (format "Attached file: %s\n\n" path)))))
 
-(defun agent-fleet-present-buffer (buffer &optional retain-origin)
-  "Present BUFFER without resizing an attached terminal.
-RETAIN-ORIGIN records the preceding view when opening in an ordinary window."
+(defun agent-fleet-present-buffer (buffer)
+  "Show BUFFER in the selected window and retain the preceding view."
   (agent-fleet-call-with-presentation
-   (lambda ()
-     (let ((origin (agent-fleet-display-origin-frame)))
-       (cond
-        ((agent-fleet-display-window-active-p)
-         (agent-fleet-display-window-open buffer))
-        ((and (bound-and-true-p agent-fleet-attach-mode)
-              (agent-fleet-display-child-frame-available-p origin))
-           (agent-fleet-display-aux-run-at-origin
-            origin (lambda () (switch-to-buffer buffer)
-                     (agent-fleet-display-make-outcome t buffer buffer))))
-        (retain-origin (agent-fleet-display-window-open buffer))
-        (t (switch-to-buffer buffer nil t)))
-       buffer))))
+   (lambda () (agent-fleet-display-window-open buffer))))
 
 (defvar agent-fleet-review-mode-map
   (let ((map (make-sparse-keymap)))
@@ -324,10 +309,8 @@ RETAIN-ORIGIN records the preceding view when opening in an ordinary window."
 (defun agent-fleet-view-quit ()
   "Close a view, preserving its origin and terminal client."
   (interactive)
-  (cond ((agent-fleet-display-window-quit))
-        ((frame-parameter nil 'agent-fleet-auxiliary-frame)
-         (agent-fleet-display-close-auxiliary-frame (selected-frame)))
-        (t (quit-window))))
+  (unless (agent-fleet-display-window-quit)
+    (quit-window)))
 
 (defun agent-fleet-view-buffer (mode reference name)
   "Reuse a MODE view pinned to REFERENCE, or create a buffer named NAME."
@@ -439,12 +422,10 @@ Only follow the agent while the submitting window remains selected and focused."
                   (t 'uncertain))
             buffer-read-only t)
       (agent-fleet-prompt--render-status)
-      ;; Native child frames may report input focus only on their parent.
       (when (and (null err) (window-live-p window) (eq window (selected-window))
                  (eq (window-buffer window) buffer) (not (active-minibuffer-window))
                  (or (not (display-graphic-p (window-frame window)))
-                     (frame-focus-state (window-frame window))
-                     (frame-focus-state (agent-fleet-display-origin-frame (window-frame window)))))
+                     (frame-focus-state (window-frame window))))
         (condition-case attach-error
             (agent-fleet-prompt-attach)
           ((error quit)
@@ -494,7 +475,7 @@ Only follow the agent while the submitting window remains selected and focused."
                   (format "%s [%s]" (agent-fleet-name record) (plist-get record :address)))
       (insert (or initial-text ""))
       (agent-fleet-prompt--render-status))
-    (agent-fleet-present-buffer buffer t)))
+    (agent-fleet-present-buffer buffer)))
 
 (defun agent-fleet-prompt-submit ()
   "Submit this draft once and attach after Core acknowledges submission.

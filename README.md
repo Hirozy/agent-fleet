@@ -46,8 +46,8 @@ Fleet prefix binding from your configuration when upgrading.
 | `C-c P` | `P` | Draft a prompt with the file path and selected code |
 | `C-c F` | `f` | [Attach a local file](#local-file-attachments) to a prompt |
 
-Dashboard always opens in the selected Emacs window, without a new frame or
-split.
+Dashboard and other Fleet views open in the selected Emacs window without
+creating a frame or split.
 `q` / `C-g` restores the preceding buffer, point and scroll position. Each
 window retains its own return path. Details, output and other Fleet views
 opened from Dashboard return one step at a time. Successful attachment replaces
@@ -411,11 +411,13 @@ can follow the live cursor again when subsequent program output arrives.
 It can recover stale
 local rendering, but cannot fix incorrect output produced by the agent itself.
 
-When invoked from attach, Fleet output, prompt and Magit views use an auxiliary
-child frame on supported graphical Emacs. On a text terminal they replace the
-current buffer without splitting. Genuine parent-frame resizing still reaches
-the PTY. Arbitrary third-party window commands are outside this geometry
-guarantee. Output is a finite snapshot; `g` refreshes the same pinned agent
+From an attached terminal, prompts (including Send File), output, details,
+launch forms, cleanup and Fleet's Magit status and diff reuse the terminal
+window. Use `C-c C-k` in a form or `q` in a review to go back one step.
+The hidden terminal stays connected at its original size. Resizing its visible
+window still reaches the PTY. Third-party window commands may change the layout.
+
+Output is a finite snapshot. `g` refreshes the same pinned agent
 without moving focus or resizing its terminal. Failed refreshes preserve the
 previous snapshot. Dashboard `v` or `M-x agent-fleet-observe` opens a
 realtime `hc attach --observe` viewer. Interactive and observe viewers
@@ -522,7 +524,7 @@ There is no automatic retry and no worktree cleanup.
   separate integration checks for actual Evil keymaps and widget fields.
 - `make test-gui GUI_LOAD_PATH='-L /path/to/ghostel/lisp -L /path/to/compat ...'`:
   a fresh graphical Emacs with your optional packages on its load path. Tests
-  real Ghostel attachment, frame lifecycle, geometry and detach, plus Magit when
+  real Ghostel attachment, same-window navigation, geometry and detach, plus Magit when
   available. When Evil is on the load path, it also checks Dashboard and form
   commands with Evil active. Results go to `FLEET_GUI_RESULT` or `/tmp/fleet-gui-result`.
 

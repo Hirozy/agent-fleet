@@ -197,7 +197,7 @@ Return its window on success, nil if absent.  Keep the requesting view selected
 until the caller can close it after successful attachment."
   (let* ((reference (agent-fleet-reference (agent-fleet-resolve target)))
          (buffer (agent-fleet-attach--live-buffer reference))
-         (window (and buffer (get-buffer-window buffer (agent-fleet-display-origin-frame)))))
+         (window (and buffer (get-buffer-window buffer (selected-frame)))))
     (when (window-live-p window)
       (with-selected-window window
         (agent-fleet-attach reference))
@@ -239,27 +239,13 @@ until the caller can close it after successful attachment."
 (defun agent-fleet-attach (target)
   "Attach to TARGET in the current window, reusing its live viewer."
   (interactive (list (agent-fleet-current-target)))
-  (agent-fleet-call-with-presentation (lambda () (agent-fleet-attach--present target nil))))
+  (agent-fleet-call-with-presentation (lambda () (agent-fleet-attach--open target nil))))
 
 ;;;###autoload
 (defun agent-fleet-observe (target)
   "Observe TARGET live without sending input or resizing its PTY."
   (interactive (list (agent-fleet-current-target)))
-  (agent-fleet-call-with-presentation (lambda () (agent-fleet-attach--present target t))))
-
-(defun agent-fleet-attach--present (target observe)
-  "Open TARGET's viewer at the origin, closing an auxiliary view on success."
-  (if (not (frame-parameter nil 'agent-fleet-auxiliary-frame))
-      (agent-fleet-attach--open target observe)
-    (let ((child (selected-frame)) (origin (agent-fleet-display-origin-frame)))
-      (select-frame-set-input-focus origin)
-      (select-window (frame-selected-window origin))
-      (condition-case err
-          (prog1 (agent-fleet-attach--open target observe)
-            (agent-fleet-display-close-auxiliary-frame child))
-        ((error quit)
-         (when (frame-live-p child) (select-frame-set-input-focus child))
-         (signal (car err) (cdr err)))))))
+  (agent-fleet-call-with-presentation (lambda () (agent-fleet-attach--open target t))))
 
 (defun agent-fleet-attach--open (target observe)
   "Open TARGET's viewer, with read-only OBSERVE semantics when non-nil."

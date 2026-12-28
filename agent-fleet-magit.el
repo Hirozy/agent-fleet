@@ -3,6 +3,7 @@
 ;; Open an agent's actual checkout, preserving attached terminal geometry.
 ;;; Code:
 (require 'agent-fleet)
+(defvar magit-display-buffer-function)
 (declare-function magit-status "magit-status" (&optional directory))
 (declare-function magit-diff-working-tree "magit-diff" (&optional range args files))
 (defun agent-fleet-magit--open (target diff)
@@ -12,24 +13,22 @@
     (unless (require 'magit nil t) (user-error "Install Magit to review code"))
     (unless (and cwd (not (file-remote-p cwd)) (file-directory-p cwd) (locate-dominating-file cwd ".git"))
       (user-error "Agent has no accessible Git checkout"))
-    (let ((open (lambda ()
-                  (let ((default-directory (file-name-as-directory cwd))
-                        (display-buffer-overriding-action '(display-buffer-same-window)))
-                    (if diff
-                        (let ((base (agent-fleet-label record "fleet.review-base")))
-                          (when (and base (not (string-match-p "\\`[0-9a-f]\\{40,64\\}\\'" base)))
-                            (user-error "Invalid review base; inspect agent labels"))
-                          (magit-diff-working-tree base))
-                      (magit-status cwd))
-                    (unless (derived-mode-p 'magit-mode)
-                      (error "Magit did not open a review buffer"))
-                    (agent-fleet-display-make-outcome t (current-buffer) (current-buffer))))))
-      (agent-fleet-call-with-presentation
-       (lambda ()
-         (if (and (bound-and-true-p agent-fleet-attach-mode)
-                  (agent-fleet-display-child-frame-available-p))
-             (agent-fleet-display--aux-run open)
-           (funcall open)))))))
+    (agent-fleet-call-with-presentation
+     (lambda ()
+       (let ((default-directory (file-name-as-directory cwd))
+             (magit-display-buffer-function
+              (lambda (buffer)
+                (agent-fleet-display-window-open buffer)
+                (selected-window))))
+         (if diff
+             (let ((base (agent-fleet-label record "fleet.review-base")))
+               (when (and base (not (string-match-p "\\`[0-9a-f]\\{40,64\\}\\'" base)))
+                 (user-error "Invalid review base; inspect agent labels"))
+               (magit-diff-working-tree base))
+           (magit-status cwd))
+         (unless (derived-mode-p 'magit-mode)
+           (error "Magit did not open a review buffer"))
+         (current-buffer))))))
 ;;;###autoload
 (defun agent-fleet-magit-status (target)
   "Open Magit status for TARGET's checkout."

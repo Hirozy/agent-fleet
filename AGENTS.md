@@ -16,7 +16,7 @@ Write Markdown in English.
 - herdr-core.el owns transport, pinned endpoints, validation, cache, events
   and reconnect. Feature modules reuse its APIs.
 - agent-fleet.el owns Agent identity, selection and shared control operations.
-  Display owns generic frame lifecycle. Feature modules own their interactions.
+  Display owns per-window navigation. Feature modules own their interactions.
 - Core is the sole lifecycle authority. Keep runtime state, reported work
   status and connection health distinct. Unreported status stays unreported.
 - Install snapshots before subsequent events, apply events before hooks, and
@@ -52,13 +52,11 @@ Write Markdown in English.
 - Pin attach and all CLI subprocesses to the control connection's endpoint.
   Scope environment changes to subprocesses.
 - Probe Ghostel's required APIs and native module availability.
-- Dashboard reuses the selected window. Preserve per-window return buffers,
-  point and scrolling; nested reviews return one step at a time. Attachment
-  ends that return path only on success. Retain the review on failure.
-- Auxiliary child frames require supported Emacs, GUI and APIs. Center on a
-  non-child origin; preserve focus and the view when destination opening fails.
-- Attach replaces the origin window. Auxiliary Fleet views must not resize
-  the attached terminal; genuine frame resizing must still reach the PTY.
+- Open Fleet views and Fleet-initiated Magit reviews in the selected window.
+  Do not create frames or splits. Restore the preceding buffer, point and
+  scrolling on each step back. Keep the view and focus if navigation fails.
+- A successful attach ends the return path. Temporary views must preserve
+  terminal geometry. Genuine window resizing must still reach the PTY.
 - Preserve origin buffers and terminal clients when closing temporary views.
   Document third-party limitations.
 

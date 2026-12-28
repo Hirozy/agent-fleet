@@ -384,10 +384,8 @@ REDISCOVER, set by interactive refresh, also refreshes Project discovery."
 
 (defun agent-fleet-dashboard--visit (function &optional target)
   "Open FUNCTION for TARGET in the current review window."
-  (let ((open (lambda () (if target (funcall function target) (funcall function)))))
-    (if (agent-fleet-display-window-active-p)
-        (agent-fleet-display-window-call open)
-      (funcall open))))
+  (agent-fleet-display-window-call
+   (lambda () (if target (funcall function target) (funcall function)))))
 
 (defun agent-fleet-dashboard-attach () "Attach to the current row."
   (interactive) (agent-fleet-dashboard--visit #'agent-fleet-attach (agent-fleet-dashboard--target)))
@@ -642,9 +640,7 @@ With CONFIGURE, also ask for optional launch settings."
   "Open Dashboard in the current window, retaining its previous view."
   (interactive)
   (herdr-core-connect)
-  (let* ((child (and (frame-parameter nil 'agent-fleet-auxiliary-frame) (selected-frame)))
-         (window (if child (frame-selected-window (agent-fleet-display-origin-frame child))
-                   (selected-window)))
+  (let* ((window (selected-window))
          (buffer (agent-fleet-dashboard--for-window window t))
          (previous (current-buffer))
          (context (unless (or agent-fleet-target agent-fleet-target-function)
@@ -663,12 +659,7 @@ With CONFIGURE, also ask for optional launch settings."
         (setq agent-fleet-dashboard--focus-project project
               default-directory origin-directory))
       (agent-fleet-dashboard-refresh))
-    (when child
-      (select-frame-set-input-focus (agent-fleet-display-origin-frame child))
-      (agent-fleet-display-window-open previous))
-    (agent-fleet-display-window-open buffer context)
-    (when child (agent-fleet-display-close-auxiliary-frame child))
-    buffer))
+    (agent-fleet-display-window-open buffer context)))
 
 (defun agent-fleet-dashboard--notify (event)
   "Announce applied status EVENT without inferring work from output."

@@ -1429,12 +1429,6 @@
                 (should-not (agent-fleet-display-window-context))))
           (mapc #'kill-buffer (cons source buffers)))))))
 
-(ert-deftest fleet-child-frame-capability-check ()
-  (let ((emacs-version "28.2"))
-    (should-not (agent-fleet-display-child-frame-available-p)))
-  (cl-letf (((symbol-function 'display-graphic-p) (lambda (&rest _) nil)))
-    (should-not (agent-fleet-display-child-frame-available-p))))
-
 (ert-deftest fleet-window-review-preserves-dedication-and-kills-only-requested-view ()
   (save-window-excursion
     (let ((origin (generate-new-buffer " *fleet-dedicated*"))
@@ -1467,16 +1461,6 @@
             (should-not (eq review (current-buffer)))
             (should-not (agent-fleet-display-window-active-p)))
         (mapc #'kill-buffer (list origin review))))))
-
-(ert-deftest fleet-child-centered-in-origin ()
-  (let ((agent-fleet-display--centered-children nil) position)
-    (cl-letf (((symbol-function 'frame-live-p) (lambda (_) t))
-              ((symbol-function 'display-graphic-p) (lambda (&rest _) t))
-              ((symbol-function 'frame-pixel-width) (lambda (f) (if (eq f 'origin) 1200 800)))
-              ((symbol-function 'frame-pixel-height) (lambda (f) (if (eq f 'origin) 900 500)))
-              ((symbol-function 'set-frame-position) (lambda (_f x y) (setq position (list x y)))))
-      (agent-fleet-display--center-child-frame 'child 'origin)
-      (should (equal position '(200 200))))))
 
 (ert-deftest fleet-start-form-pins-submit-state-to-its-buffer ()
   (let ((form (generate-new-buffer " *fleet-start-test*"))
