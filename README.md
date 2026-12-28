@@ -4,6 +4,16 @@ Agent Fleet brings local herdr-core coding agents into Emacs. Core owns terminal
 processes and reported status. Emacs provides launch, prompts, attention,
 terminal attachment, code review and finished-history cleanup.
 
+On your desktop, you can use **Emacs**, [Herdr](#show-fleet-agents-in-herdr-app)
+and [Rex](#open-an-agent-in-rex) at the same time. All three share the same
+agent session, so you can send a prompt in one app and follow the output in another.
+
+For remote control, use the [Herdr app](https://herdr.dev/mobile/) on iOS or
+Android to connect over SSH to the machine running Core. If you attach the
+agent to Rex, you can also open its terminal in the
+[Rex app](https://apps.apple.com/us/app/rex-by-superlogical/id6813649254)
+on iPhone or iPad.
+
 ![Agent Fleet in Emacs showing atlas-api and atlas-web, with agents grouped under their main checkouts and three linked Git worktrees](docs/images/dashboard.png)
 
 *Two projects and three linked worktrees with sample agent statuses.
