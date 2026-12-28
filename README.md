@@ -9,10 +9,11 @@ terminal attachment, code review and finished-history cleanup.
 - Emacs 29.1 or newer.
 - herdr-core `hc` 0.1.17 or newer with protocol generation 1 and the required
   methods. The checked-in schema is from 0.1.17.
-- An installed coding-agent command or Core template.
-- Optional Ghostel with a working native module for interactive attachment.
-- Optional Magit for code review; optional Consult for agent selection.
-- Optional local Rex CLI for a second interactive viewer.
+- **[Ghostel](https://github.com/dakra/ghostel) and its native module are required.**
+- A coding-agent CLI available to Core.
+
+Optional integrations include Magit for code review, Consult for agent
+selection and the local Rex CLI for a second interactive viewer.
 
 A terminal can be live while its program reports `done`. Programs without
 OSC 7501 reports display `unreported`; Fleet never infers status from text.
@@ -26,13 +27,17 @@ for the native implementations described there.
 
 ## Installation
 
+Install Ghostel and its native module first. Fleet looks for `hc` on Emacs's
+`exec-path`. If needed, set `herdr-core-executable` to its absolute path.
+
 Run `make autoloads` after updating a source checkout, then load the generated
-autoload file through your package manager or configuration:
+autoload file through your package manager or configuration.
 
 ```elisp
 (add-to-list 'load-path "/path/to/agent-fleet")
 (load "/path/to/agent-fleet/agent-fleet-autoloads.el")
-(setq herdr-core-executable (expand-file-name "~/.local/bin/hc"))
+;; Uncomment if hc is outside Emacs's exec-path.
+;; (setq herdr-core-executable (expand-file-name "~/.local/bin/hc"))
 (global-set-key (kbd "s-d") #'agent-fleet)
 (global-set-key (kbd "C-c P") #'agent-fleet-prompt-dwim)
 (global-set-key (kbd "C-c F") #'agent-fleet-send-file)
@@ -75,8 +80,8 @@ it does not stop Core or any program. No Fleet command stops the Core server.
 
 ## Start and include agents
 
-`M-x agent-fleet-start` asks for a template or command and a working
-directory, then attaches after successful startup. Interactive Project launch
+`M-x agent-fleet-start` asks for a command or [template](#herdr-core-templates)
+and a working directory, then attaches after successful startup. Interactive Project launch
 (`agent-fleet-start-for-project`, including Projectile bindings) uses the same
 flow, defaulting to the current checkout root. The default agent name comes from
 the checkout's directory name, even when starting in a subdirectory. For example,
@@ -98,8 +103,8 @@ offer defaults, so `N RET RET` repeats the last command in the Dashboard context
 The name is generated automatically. Dashboard uses the selected local agent's
 working directory, falling back to the directory from which Dashboard was opened.
 Only existing local directories are accepted. `C-g` at any prompt starts nothing.
-Using a prefix argument with `N` additionally asks for an optional name, an initial task when a template
-was selected, and whether to attach or stay in the background. No form buffer
+Press `C-u N` to also choose a name, supply an initial task for a template
+and decide whether to attach or stay in the background. No form buffer
 opens. A pending launch prevents accidental duplicate submission from that view.
 If you leave the initiating window while waiting, the agent starts without
 taking focus. Failed attachment never launches again; use `RET` on the new agent.
@@ -131,11 +136,9 @@ agent's exact working directory, including subdirectories.
 
 ```elisp
 (agent-fleet-start '("claude") :cwd "/path/to/code")
-(agent-fleet-start '("reviewer") :cwd "/path/to/code"
-                   :task "Review the changes without editing.")
 ```
 
-These calls return asynchronous request IDs. Fleet starts independent root
+This call returns an asynchronous request ID. Fleet starts independent root
 terminals with Core recovery enabled (`keep=true`), even without Herdr App.
 After unexpected program loss, Core may resume the agent or open a shell.
 Normal exits and explicit kills are final. Fleet retains finished terminal
@@ -155,6 +158,50 @@ that stale choice instead of acting on a replacement with the same address.
 
 Core records parent relationships. Fleet only reads them for details and
 termination impact; there is no separate Fleet Task lifecycle.
+
+### Herdr Core templates
+
+A [Core template](https://github.com/herdrdev/herdr-core/blob/master/docs/templates.md)
+saves a launch command and optional opening instructions. Fleet reads the
+template list from Core each time you choose a command. No changes to
+`agent-fleet-commands` are needed.
+
+#### Resume the latest conversation with `codex-last`
+
+Save the following as `~/.config/herdr-core/templates/codex-last.md`, creating
+the directory if needed. If Core uses `XDG_CONFIG_HOME`, put the file under
+`$XDG_CONFIG_HOME/herdr-core/templates/`. The filename supplies the template name.
+
+```markdown
+---
+description: Resume the latest Codex conversation in the selected directory.
+command: codex --no-daemon resume --last
+---
+```
+
+1. Run `hc templates` and check that `codex-last` appears.
+2. In Dashboard, press `N` and select `template: codex-last`.
+3. Choose the working directory of the conversation you want to resume.
+
+[Codex](https://developers.openai.com/codex/cli/reference/) uses `resume --last`
+to select the most recent interactive conversation for that directory.
+`--no-daemon` runs Codex under Core without the shared Codex server.
+The empty template body lets you resume without sending a message. To send
+an initial task, use `C-u N` and enter it when prompted.
+
+This starts a new Core terminal. To return to an agent that is already
+running, select its Dashboard row and press `a` instead.
+
+From a shell, run `hc run --bg --keep --label fleet.role=agent codex-last`
+in the desired directory. The label makes the terminal visible in Fleet.
+
+From Lisp, pass the template name directly. Omit `:task` to resume without
+sending a prompt.
+
+```elisp
+(agent-fleet-start '("codex-last") :cwd "/path/to/code"
+                   :task "Review the changes without editing.")
+```
 
 ### Open an agent in Rex
 
@@ -570,10 +617,11 @@ There is no automatic retry and no worktree cleanup.
 - `make test-optional OPTIONAL_LOAD_PATH='-L /path/to/evil -L /path/to/goto-chg'`:
   separate integration checks for actual Evil keymaps and widget fields.
 - `make test-gui GUI_LOAD_PATH='-L /path/to/ghostel/lisp -L /path/to/compat ...'`:
-  a fresh graphical Emacs with your optional packages on its load path. Tests
-  real Ghostel attachment, same-window navigation, geometry and detach, plus Magit when
-  available. When Evil is on the load path, it also checks Dashboard and form
-  commands with Evil active. Results go to `FLEET_GUI_RESULT` or `/tmp/fleet-gui-result`.
+  a fresh graphical Emacs with Ghostel and any optional integrations on its
+  load path. Tests real Ghostel attachment, same-window navigation, geometry
+  and detach, plus Magit when available. With Evil installed, it also checks
+  Dashboard and form commands with Evil active. Results go to `FLEET_GUI_RESULT`
+  or `/tmp/fleet-gui-result`.
 
 See [the protocol contract](docs/PROTOCOL.md) and
 [the pinned schema](docs/hc-0.1.17.openrpc.json).
