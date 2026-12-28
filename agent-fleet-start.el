@@ -65,6 +65,7 @@ Cancelling any prompt starts nothing.  Never retry an uncertain launch."
     (condition-case err
         (agent-fleet-start argv :cwd cwd :name (unless (or (null name) (string-empty-p name)) name)
                            :task (unless (or (null task) (string-empty-p task)) task)
+                           :attach-rex (and attach agent-fleet-auto-attach-rex)
                            :callback (lambda (record error)
                                        (agent-fleet-start--minibuffer-finish buffer window request attach record error)))
       ((error quit)
@@ -293,6 +294,7 @@ Cancelling any prompt starts nothing.  Never retry an uncertain launch."
           (agent-fleet-start
            argv :cwd cwd :name (unless (string-empty-p name) name)
            :task (unless (string-empty-p task) task)
+           :attach-rex (and attach agent-fleet-auto-attach-rex)
            :callback (lambda (record error) (agent-fleet-start--finish buffer record error)))
         ((error quit)
          (when (buffer-live-p buffer)

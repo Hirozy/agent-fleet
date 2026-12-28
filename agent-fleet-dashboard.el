@@ -568,6 +568,7 @@ With CONFIGURE, also ask for optional launch settings."
      ("N" "New agent" agent-fleet-dashboard-start)
      ("J" "New in Project" agent-fleet-start-for-project)
      ("RET" "Attach" agent-fleet-dashboard-attach)
+     ("r" "Attach in Rex" agent-fleet-attach-rex)
      ("v" "Observe" agent-fleet-observe))
     ("Agent"
      ("s" "Blank prompt" agent-fleet-prompt)

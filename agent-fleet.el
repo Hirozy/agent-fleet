@@ -13,6 +13,10 @@
 (require 'agent-fleet-space)
 (defcustom agent-fleet-commands '("claude" "codex" "pi")
   "Commands offered alongside Core templates." :type '(repeat string) :group 'agent-fleet)
+(defcustom agent-fleet-auto-attach-rex nil
+  "Also open newly launched agents in the local Rex session `agent-fleet'.
+Requires the rex CLI.  Explicit background launches skip both viewers."
+  :type 'boolean :group 'agent-fleet)
 (defvar agent-fleet--last-command nil)
 (defvar-local agent-fleet-target nil "Pinned identity for this view.")
 (defvar-local agent-fleet-target-function nil
@@ -26,6 +30,8 @@
 (declare-function agent-fleet-attach--reuse-visible "agent-fleet-attach" (target))
 (autoload 'agent-fleet "agent-fleet-dashboard" nil t)
 (autoload 'agent-fleet-attach "agent-fleet-attach" nil t)
+(autoload 'agent-fleet-attach-rex "agent-fleet-rex" nil t)
+(autoload 'agent-fleet-rex--enqueue "agent-fleet-rex")
 (autoload 'agent-fleet-cleanup "agent-fleet-cleanup" nil t)
 (autoload 'agent-fleet-start-for-project "agent-fleet-project" nil t)
 (autoload 'agent-fleet-prompt-dwim "agent-fleet-project" nil t)
@@ -93,6 +99,11 @@ Use only path text; do not inspect the executable on disk."
 (defun agent-fleet-reference (terminal)
   "Pin TERMINAL to its Core identity and creation time."
   (list :fleet-identity (herdr-core-identity terminal)))
+
+(defun agent-fleet--attachable-p (terminal)
+  "Return non-nil when TERMINAL is live and ready for an attach client."
+  (and (equal (plist-get terminal :state) "live")
+       (not (member (plist-get terminal :reason) '("spawn_pending" "holder_lost")))))
 
 (defun agent-fleet-resolve (target &optional fresh)
   "Resolve TARGET, checking pinned identity; FRESH queries Core.
@@ -198,11 +209,12 @@ When supplied, DESCRIBE formats each record as a unique completion candidate."
 
 ;;;###autoload
 (cl-defun agent-fleet-start (argv &key (cwd default-directory) name task configure display
-                                labels callback)
+                                labels callback (attach-rex agent-fleet-auto-attach-rex))
   "Start agent ARGV in CWD, optionally named NAME.
 Enable Core recovery on program loss and retain finished terminal history.
 TASK is an initial task for a Core template; CONFIGURE opens a start form.
 DISPLAY opens the Dashboard for programmatic calls.
+ATTACH-REX requests an additional local Rex viewer after launch.
 Interactive calls use minibuffer prompts and attach after a successful launch;
 a prefix argument opens the advanced form instead.
 LABELS adds string-valued Core labels; Fleet ownership cannot be overridden.
@@ -228,6 +240,7 @@ a successfully started terminal."
     (let* ((cwd (file-truename cwd))
            (name (or name (agent-fleet--name cwd)))
            (window (selected-window))
+           (rex-core (and attach-rex (herdr-core-id)))
            (params (list :argv (vconcat argv (and task (list task))) :cwd cwd :name name
                          :no_parent t :wait :false :keep t :rm :false
                          :labels (agent-fleet-space--launch-labels cwd labels))))
@@ -238,6 +251,14 @@ a successfully started terminal."
        (lambda (record err)
          (when (and (null err) (not (herdr-core--valid-terminal-p record)))
            (setq err (list 'herdr-core-uncertain :reason 'invalid-launch-response :response record)))
+         (when (and rex-core (null err) (equal rex-core (herdr-core-id))
+                    (equal (plist-get record :state) "live")
+                    (herdr-core-local-address-p (plist-get record :address))
+                    (or (null (plist-get record :first_message))
+                        (eq (plist-get (plist-get record :first_message) :sent) t)))
+           (condition-case problem
+               (agent-fleet-rex--enqueue (agent-fleet-reference record))
+             (error (message "Rex viewer unavailable: %s" (error-message-string problem)))))
          (when (and (null err) (fboundp 'agent-fleet-dashboard-focus))
            (agent-fleet-dashboard-focus (plist-get record :address) window))
          (if callback (funcall callback record err)

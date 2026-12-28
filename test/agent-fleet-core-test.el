@@ -1706,7 +1706,7 @@
 (ert-deftest fleet-minibuffer-launch-prefix-options-stay-in-minibuffer ()
   (fleet-test-model nil
     (with-temp-buffer
-      (let ((agent-fleet--last-command "template: reviewer") options)
+      (let ((agent-fleet--last-command "template: reviewer") (agent-fleet-auto-attach-rex t) options)
         (cl-letf (((symbol-function 'agent-fleet--read-command) (lambda () '("reviewer")))
                   ((symbol-function 'read-directory-name) (lambda (&rest _) "/tmp/"))
                   ((symbol-function 'read-string)
@@ -1715,6 +1715,8 @@
                   ((symbol-function 'agent-fleet-start)
                    (lambda (_argv &rest args) (setq options args))))
           (agent-fleet-start-minibuffer t)
+          (should (plist-member options :attach-rex))
+          (should-not (plist-get options :attach-rex))
           (should (equal (plist-get options :name) "review"))
           (should (equal (plist-get options :task) "Check tests")))))))
 
@@ -1722,7 +1724,7 @@
   (should-not (fboundp 'agent-fleet-start-worktree))
   (should-not (fboundp 'agent-fleet-start-batch))
   (should-not (fboundp 'agent-fleet-start-remote))
-  (should-error (transient-get-suffix 'agent-fleet-dashboard-help "r"))
+  (should (eq (lookup-key agent-fleet-mode-map (kbd "r")) #'agent-fleet-attach-rex))
   (should-error (transient-get-suffix 'agent-fleet-dashboard-help "b"))
   (should-not (lookup-key agent-fleet-mode-map (kbd "w")))
   (should-error (transient-get-suffix 'agent-fleet-dashboard-help "w"))

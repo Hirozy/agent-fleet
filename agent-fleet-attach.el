@@ -253,8 +253,7 @@ until the caller can close it after successful attachment."
          (address (plist-get record :address))
          (reference (agent-fleet-reference record))
          (buffer (agent-fleet-attach--live-buffer reference observe)))
-    (unless (and (equal (plist-get record :state) "live")
-                 (not (member (plist-get record :reason) '("spawn_pending" "holder_lost"))))
+    (unless (agent-fleet--attachable-p record)
       (user-error "Terminal is finished or recovering; inspect its details"))
     (unless buffer
       (unless (agent-fleet-attach--ghostel-ready-p)

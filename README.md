@@ -12,6 +12,7 @@ terminal attachment, code review and finished-history cleanup.
 - An installed coding-agent command or Core template.
 - Optional Ghostel with a working native module for interactive attachment.
 - Optional Magit for code review; optional Consult for agent selection.
+- Optional local Rex CLI for a second interactive viewer.
 
 A terminal can be live while its program reports `done`. Programs without
 OSC 7501 reports display `unreported`; Fleet never infers status from text.
@@ -155,6 +156,39 @@ that stale choice instead of acting on a replacement with the same address.
 Core records parent relationships. Fleet only reads them for details and
 termination impact; there is no separate Fleet Task lifecycle.
 
+### Open an agent in Rex
+
+Put `rex` on Emacs's `exec-path`. In Dashboard, select a running agent and
+press `r` (**Attach in Rex**). You can also run `M-x agent-fleet-attach-rex`
+from an attached terminal or Details. From a regular buffer, the command
+prompts for a live Fleet agent.
+
+Fleet opens `hc attach` in the local Rex session named `agent-fleet`, creating
+the session if needed. Open that session in Rex to see the selected window.
+Your Emacs window stays in place. Repeating the command focuses the same
+Rex viewer if this Emacs instance opened it and the block still exists.
+After restarting Emacs, the first attachment can create another window.
+If you set `REX_SERVER`, use a local Unix socket.
+
+To open new agents in Rex automatically, enable this option (off by default).
+
+```elisp
+(setq agent-fleet-auto-attach-rex t)
+```
+
+Start normally with Dashboard `N`, Projectile or **Start & attach**. Each new
+agent gets a window labeled `[t7] name`. Automatic attachment preserves the
+active Rex window. Background launches, unsent initial tasks and regular
+Emacs reattachment skip automatic Rex attachment. Lisp callers can pass
+`:attach-rex nil` to `agent-fleet-start` to skip it for one launch.
+
+Both viewers share input and terminal size. Switching between differently
+sized clients can cause a redraw. Closing a viewer leaves the agent running.
+
+Rex errors leave Emacs attachment and the running agent intact. Check
+`M-x agent-fleet-control-results` for details. If multiple Rex sessions
+share the name `agent-fleet`, rename the duplicates before attaching.
+
 ### Show Fleet agents in Herdr App
 
 Enable project spaces with `(setq agent-fleet-herdr-app-spaces t)`.
@@ -233,6 +267,7 @@ then shorten labels. Hover over a button for its full label and count.
 | Dashboard key or `h` menu suffix | Action |
 |---|---|
 | a / RET | Attach |
+| r | Open or focus the agent in [Rex](#open-an-agent-in-rex) |
 | v | Observe live without sending input or resizing the agent PTY |
 | N | Start an agent through minibuffer prompts |
 | J | Start for the current Project |
@@ -522,6 +557,7 @@ There is no automatic retry and no worktree cleanup.
   dispatch, lifecycle safety and presentation regressions.
 - `make test-live`: fresh temporary Core session/config/state; validates events,
   reconnect, history removal, parent/child termination and local file attachments.
+  With `rex` installed it also tests two viewers on an isolated Rex server.
   Set `FLEET_TEST_HC`
   when hc is outside PATH.
 - `make test-optional OPTIONAL_LOAD_PATH='-L /path/to/evil -L /path/to/goto-chg'`:

@@ -5,6 +5,7 @@
 (require 'agent-fleet-test-git)
 (require 'agent-fleet-start)
 (require 'agent-fleet-attach)
+(require 'agent-fleet-rex)
 
 (defmacro hc-live-isolated (&rest body)
   "Run BODY against a fresh Core under a temporary directory."
@@ -27,6 +28,7 @@
      (setenv "XDG_RUNTIME_DIR" (expand-file-name "runtime" root))
      (make-directory (getenv "XDG_RUNTIME_DIR"))
      (setenv "HC_SOCKET" nil)
+     (setenv "REX_SERVER" (concat "unix://" (expand-file-name "rex.sock" root)))
      (unwind-protect
          (progn (herdr-core-connect) ,@body)
        ;; Use the pinned CLI environment even if an assertion broke a transport.
@@ -325,5 +327,81 @@
         (agent-fleet-start '("sh" "-c" "sleep 60") :cwd subdir)
         (hc-live-until (lambda () (= (length (agent-fleet-agents)) 3)))
         (should (member "feature-2" (mapcar #'agent-fleet-name (agent-fleet-agents))))))))
+
+(ert-deftest hc-live-rex-shares-one-session-and-detaches-without-ending-agents ()
+  (skip-unless (executable-find "rex"))
+  (hc-live-isolated
+    (let* ((default-directory root)
+           (agent-fleet-auto-attach-rex t) (agent-fleet-rex--queue nil)
+           (agent-fleet-rex--viewers (make-hash-table :test 'equal))
+           (agent-fleet--control-results nil)
+           (socket (expand-file-name "rex.sock" root))
+           (config (expand-file-name "init.lua" root))
+           (rex (executable-find "rex")) server launched)
+      (with-temp-file config)
+      (cl-labels ((cli (&rest args)
+                    (with-temp-buffer
+                      (unless (zerop (apply #'process-file rex nil t nil "--autostart=false"
+                                            "-S" (getenv "REX_SERVER") args))
+                        (ert-fail (buffer-string)))
+                      (buffer-string))))
+        (unwind-protect
+            (progn
+              (setq server
+                    (make-process :name "fleet-test-rex" :noquery t :connection-type 'pipe
+                                  :command (list rex "server" "run" "--listen" (getenv "REX_SERVER")
+                                                 "--config" config "--state-dir" (expand-file-name "rex" root)
+                                                 "--restore=false")))
+              (hc-live-until (lambda () (file-exists-p socket)))
+              (dolist (name '("alpha" "beta"))
+                (agent-fleet-start '("sh" "-c" "echo ready; read -r x; echo reply-$x; sleep 60")
+                                   :cwd root :name name
+                                   :callback (lambda (record err) (should-not err) (push record launched))))
+              (hc-live-until (lambda () (and (= 2 (length launched)) (null agent-fleet-rex--queue))) 15)
+              (should-not agent-fleet--control-results)
+              (setq agent-fleet-auto-attach-rex nil)
+              (let* ((sessions (json-parse-string (cli "ls" "--json") :object-type 'plist))
+                     (id (agent-fleet-rex--session-id sessions))
+                     (layout (json-parse-string (cli "window" "ls" "-s" id "--json") :object-type 'plist))
+                     (windows (plist-get layout :windows)))
+                (should (= 1 (length (plist-get sessions :sessions))))
+                (should (= 2 (length windows)))
+                (dolist (record launched)
+                  (let* ((address (plist-get record :address))
+                         (label (format "[%s] %s" address (agent-fleet-name record)))
+                         (window (seq-find (lambda (w) (equal label (plist-get w :label))) windows))
+                         (block (plist-get window :focused_block_id)))
+                    (should block)
+                    (agent-fleet-attach-rex (agent-fleet-reference record))
+                    (hc-live-until (lambda () (null agent-fleet-rex--queue)))
+                    (should-not agent-fleet--control-results)
+                    (let ((current (json-parse-string (cli "window" "ls" "-s" id "--json")
+                                                      :object-type 'plist)))
+                      (should (equal (plist-get current :active_window_id) (plist-get window :window_id))))
+                    (hc-live-until (lambda () (string-match-p "ready" (cli "capture" "-b" block))))
+                    (cli "send" "-b" block "from-rex")
+                    (cli "send-key" "-b" block "enter")
+                    (hc-live-until
+                     (lambda ()
+                       (string-match-p "reply-from-rex"
+                                       (plist-get (herdr-core-request "terminal.read"
+                                                                      (list :terminal address)) :text))))
+                    (cli "block" "close" block)
+                    ;; Reopen a closed viewer twice in quick succession.
+                    (when (eq record (car launched))
+                      (dotimes (_ 2) (agent-fleet-attach-rex address))
+                      (hc-live-until (lambda () (null agent-fleet-rex--queue)))
+                      (should-not agent-fleet--control-results)
+                      (let* ((current (json-parse-string (cli "block" "ls" "-s" id "--json")
+                                                         :object-type 'plist))
+                             (new (cdr (gethash (agent-fleet-reference record) agent-fleet-rex--viewers))))
+                        (should (= 2 (length (plist-get current :blocks))))
+                        (should-not (equal new block))
+                        (hc-live-until (lambda () (string-match-p "reply-from-rex" (cli "capture" "-b" new))))
+                        (cli "block" "close" new)))
+                    (let ((current (agent-fleet-resolve (agent-fleet-reference record) t)))
+                      (should (equal (plist-get current :state) "live"))
+                      (should (equal (plist-get current :pid) (plist-get record :pid))))))))
+          (when (process-live-p server) (delete-process server)))))))
 
 (provide 'herdr-core-live-test)
