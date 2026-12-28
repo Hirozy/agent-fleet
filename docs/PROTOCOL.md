@@ -58,19 +58,27 @@ When a launch acknowledgement arrives before its creation event, attachment
 queries `terminal.get` using the acknowledged Core/address/creation identity.
 The reply must match that identity and is not inserted into the event cache.
 
-`agent-fleet-attach-rex` opens a new viewer for an existing local terminal.
+`agent-fleet-attach-rex` focuses or opens a viewer for an existing local terminal.
 `agent-fleet-auto-attach-rex` runs the same command after a confirmed live launch.
 The Rex CLI (tested with 1.0.1) lists local sessions with `rex ls --json`.
 Fleet derives the Project from the verified terminal's local `cwd`, using
 the same canonical root as Dashboard. Linked checkouts share a session.
 An ordinary directory without a Project maps to `No Project`.
-Fleet creates the first window with `rex new` and adds subsequent windows
-by session ID with `rex window new`. Both pass the actual terminal directory
-as `--cwd`. Automatic attachment passes `--focus=false` for new windows.
+
+Fleet checks `rex block ls -s SESSION --json` for a label derived from the
+Core ID, terminal address and creation timestamp. A unique match reuses
+the block by ID. Manual attachment runs `rex block focus`. Automatic
+attachment leaves focus alone. Ambiguous labels and failed lookups stop
+the operation. Window titles play no part in matching.
+
+On a miss, Fleet uses `rex new` or `rex window new` with the terminal's
+actual `--cwd`. Automatic attachment passes `--focus=false` for new windows.
+Fleet assigns the returned block its label with `rex block rename`. If this
+step fails, the window may already be open and Fleet reports the partial result.
 Rex owns the windows and their layout. Fleet keeps no viewer registry.
 
 Fleet revalidates the connection and pinned identity with `terminal.get`
-before opening a viewer. Rex runs the same absolute `hc` directly with
+before opening or focusing a viewer. Rex runs the same absolute `hc` directly with
 `--shell=none`, the pinned `HC_SOCKET` and `HC_SESSION`, and `attach ADDRESS`.
 Window creation only acknowledges the Rex request. Fleet never retries a
 launch or window creation after a failure.

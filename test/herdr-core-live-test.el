@@ -331,7 +331,7 @@
 (defun hc-live-rex-windows (cli name)
   "Return windows in the Rex session NAME using CLI."
   (let* ((sessions (json-parse-string (funcall cli "ls" "--json") :object-type 'plist))
-         (id (agent-fleet-rex--session-id (plist-get sessions :sessions) name)))
+         (id (agent-fleet-rex--find-id (plist-get sessions :sessions) :session_id name)))
     (when id
       (plist-get (json-parse-string (funcall cli "window" "ls" "-s" id "--json")
                                     :object-type 'plist) :windows))))
@@ -355,9 +355,22 @@
                                            :object-type 'plist)))
             (should (= (length windows) (if (equal cwd repo) 1 2)))
             (should (file-equal-p (plist-get (plist-get child :child) :cwd) cwd))
-            (when (equal cwd subdir)
+            (if (equal cwd repo)
+                (progn
+                  (funcall cli "window" "rename" "-s" "repo" (plist-get window :window_id) "Custom")
+                  (funcall cli "split" "-s" "repo" "-b" block "--shell=none" "--" "sleep" "60")
+                  (agent-fleet-attach-rex reference t)
+                  (should-not (equal block (plist-get (aref (hc-live-rex-windows cli "repo") 0)
+                                                      :focused_block_id)))
+                  (agent-fleet-attach-rex reference)
+                  (setq windows (hc-live-rex-windows cli "repo"))
+                  (should (= 1 (length windows)))
+                  (should (equal "Custom" (plist-get (aref windows 0) :label)))
+                  (should (equal block (plist-get (aref windows 0) :focused_block_id))))
+              (funcall cli "block" "close" block)
               (agent-fleet-attach-rex reference)
-              (should (= 3 (length (hc-live-rex-windows cli "repo")))))
+              (agent-fleet-attach-rex reference)
+              (should (= 2 (length (hc-live-rex-windows cli "repo")))))
             (should (equal (plist-get (agent-fleet-resolve reference t) :pid)
                            (plist-get record :pid)))))))))
 
@@ -404,6 +417,9 @@
                          (block (plist-get window :focused_block_id)))
                     (should block)
                     (hc-live-until (lambda () (string-match-p "ready" (cli "capture" "-b" block))))
+                    (agent-fleet-attach-rex (agent-fleet-reference record))
+                    (should (= 1 (seq-count (lambda (w) (equal label (plist-get w :label)))
+                                            (hc-live-rex-windows #'cli "No Project"))))
                     (cli "send" "-b" block "from-rex")
                     (cli "send-key" "-b" block "enter")
                     (hc-live-until

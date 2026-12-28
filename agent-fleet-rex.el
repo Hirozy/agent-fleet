@@ -1,13 +1,13 @@
 ;;; agent-fleet-rex.el --- Optional local Rex viewer -*- lexical-binding: t; -*-
 ;;; Commentary:
-;; Each request opens one hc attach client.  Rex owns the viewer thereafter.
+;; Find hc attach clients by their Rex block labels.  Rex owns the layout.
 ;;; Code:
 (require 'agent-fleet-project)
 (require 'json)
 (require 'seq)
 
 (defun agent-fleet-rex--call (&rest args)
-  "Run a local Rex command with ARGS and return its JSON reply."
+  "Run a local Rex command with ARGS and return JSON when requested."
   (let* ((default-directory (expand-file-name "~/"))
          (process-environment (herdr-core-environment))
          (server (getenv "REX_SERVER")))
@@ -19,20 +19,27 @@
     (with-temp-buffer
       (unless (eq 0 (apply #'call-process "rex" nil t nil "--timeout=2s" args))
         (error "Rex: %s" (string-trim (buffer-string))))
-      (goto-char (point-min))
-      (json-parse-buffer :object-type 'plist))))
+      (when (member "--json" args)
+        (goto-char (point-min))
+        (json-parse-buffer :object-type 'plist)))))
 
-(defun agent-fleet-rex--session-id (sessions label)
-  "Return the unique session ID for LABEL in SESSIONS, if present."
-  (unless (vectorp sessions) (error "Invalid Rex session list"))
-  (let (id)
-    (seq-doseq (session sessions)
-      (when (equal label (plist-get session :label))
-        (when id (user-error "Multiple Rex sessions named %s" label))
-        (setq id (plist-get session :session_id))
-        (unless (and (stringp id) (string-prefix-p "session:" id))
-          (error "Missing Rex session ID"))))
+(defun agent-fleet-rex--find-id (items key label)
+  "Return the unique ID under KEY for LABEL in Rex ITEMS, if present."
+  (let ((kind (if (eq key :session_id) "session" "block")) id)
+    (unless (vectorp items) (error "Invalid Rex %s list" kind))
+    (seq-doseq (item items)
+      (when (equal label (plist-get item :label))
+        (when id (user-error "Ambiguous Rex %s label: %s" kind label))
+        (setq id (plist-get item key))
+        (unless (and (stringp id) (string-prefix-p (concat kind ":") id))
+          (error "Missing Rex %s ID" kind))))
     id))
+
+(defun agent-fleet-rex--block-label (record)
+  "Identify RECORD independently of its name and Rex window title."
+  (let ((identity (herdr-core-identity record)))
+    (format "fleet-%s-%s" (herdr-core-identity-address identity)
+            (substring (secure-hash 'sha256 (json-serialize (vconcat identity))) 0 16))))
 
 (defun agent-fleet-rex--project-name (cwd)
   "Use Dashboard's Project naming rules for the agent's local CWD."
@@ -50,38 +57,57 @@
         (if (<= (length name) 128) name
           (concat (substring name 0 115) "-" (substring (secure-hash 'sha256 root) 0 12)))))))
 
-(defun agent-fleet-rex--open (record automatic)
-  "Open a Rex window for RECORD, leaving focus unchanged when AUTOMATIC."
-  (let* ((control herdr-core--control)
-         (cwd (plist-get record :cwd))
-         (name (agent-fleet-rex--project-name cwd))
+(defun agent-fleet-rex--create (record name id label automatic)
+  "Create a viewer for RECORD with block LABEL in session NAME or existing ID.
+Keep the current Rex window active when AUTOMATIC."
+  (let* ((cwd (plist-get record :cwd))
          (address (plist-get record :address))
          (title (format "[%s] %s" address (agent-fleet-name record)))
          (title (if (> (length title) 128) (concat (substring title 0 127) "…") title))
+         (args (if id (list "window" "new" "-s" id title (if automatic "--focus=false" "--focus=true"))
+                 (list "new" name "--window" title)))
          (process-environment (herdr-core-environment))
          (socket (getenv "HC_SOCKET"))
          (session (getenv "HC_SESSION")))
     (unless (and socket (file-name-absolute-p socket) session (not (string-empty-p session)))
       (error "Missing pinned Core endpoint"))
-    (let* ((sessions (plist-get (agent-fleet-rex--call "ls" "--json") :sessions))
-           (id (agent-fleet-rex--session-id sessions name))
-           (args (if id (list "window" "new" "-s" id title (if automatic "--focus=false" "--focus=true"))
-                   (list "new" name "--window" title))))
-      (unless (and (eq herdr-core--state 'connected) (eq control herdr-core--control))
-        (error "Core connection changed"))
-      (let* ((reply (apply #'agent-fleet-rex--call
-                           (append args (list "--json" "--shell=none" "--cwd" cwd
-                                              "--env" (concat "HC_SOCKET=" socket)
-                                              "--env" (concat "HC_SESSION=" session)
-                                              "--" herdr-core--program "attach" address))))
-             (window (if id reply (seq-first (plist-get reply :initial_windows)))))
-        (unless (and (stringp (plist-get window :window_id)) (seq-first (plist-get window :block_ids)))
-          (error "Rex window creation unconfirmed: %S" reply))
-        (unless automatic (message "Opened [%s] in Rex session %s" address name))))))
+    (let* ((reply (apply #'agent-fleet-rex--call
+                         (append args (list "--json" "--shell=none" "--cwd" cwd
+                                            "--env" (concat "HC_SOCKET=" socket)
+                                            "--env" (concat "HC_SESSION=" session)
+                                            "--" herdr-core--program "attach" address))))
+           (window (if id reply (seq-first (plist-get reply :initial_windows))))
+           (block (seq-first (plist-get window :block_ids)))
+           (session-id (or id (plist-get reply :session_id))))
+      (unless (and (stringp (plist-get window :window_id))
+                   (stringp session-id) (string-prefix-p "session:" session-id)
+                   (stringp block) (string-prefix-p "block:" block))
+        (error "Rex window creation unconfirmed: %S" reply))
+      (condition-case err
+          (agent-fleet-rex--call "block" "rename" "-s" session-id block label)
+        (error (error "Rex opened %s but could not confirm its label: %s"
+                      block (error-message-string err)))))))
+
+(defun agent-fleet-rex--open (record automatic)
+  "Reuse or create RECORD's viewer in its Project.  AUTOMATIC skips focus."
+  (let* ((control herdr-core--control)
+         (name (agent-fleet-rex--project-name (plist-get record :cwd)))
+         (label (agent-fleet-rex--block-label record))
+         (sessions (plist-get (agent-fleet-rex--call "ls" "--json") :sessions))
+         (id (agent-fleet-rex--find-id sessions :session_id name))
+         (blocks (and id (agent-fleet-rex--call "block" "ls" "-s" id "--json")))
+         (block (and id (agent-fleet-rex--find-id (plist-get blocks :blocks) :block_id label))))
+    (unless (and (eq herdr-core--state 'connected) (eq control herdr-core--control))
+      (error "Core connection changed"))
+    (if block
+        (unless automatic (agent-fleet-rex--call "block" "focus" "-s" id block))
+      (agent-fleet-rex--create record name id label automatic))
+    (unless automatic
+      (message "%s [%s] in Rex session %s" (if block "Focused" "Opened") (plist-get record :address) name))))
 
 ;;;###autoload
 (defun agent-fleet-attach-rex (target &optional automatic)
-  "Open a new Rex viewer for TARGET.  AUTOMATIC preserves the active Rex window."
+  "Focus or open TARGET in Rex.  AUTOMATIC preserves the active Rex window."
   (interactive (list (agent-fleet-current-target)))
   (let ((record (agent-fleet-resolve target t)))
     (unless (agent-fleet--attachable-p record)
