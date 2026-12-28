@@ -15,7 +15,7 @@
   "Commands offered alongside Core templates." :type '(repeat string) :group 'agent-fleet)
 (defcustom agent-fleet-auto-attach-rex nil
   "Also open newly launched agents in their project's local Rex session.
-Requires the rex CLI.  Explicit background launches skip both viewers."
+Skip Rex if the CLI is missing.  Background launches skip both viewers."
   :type 'boolean :group 'agent-fleet)
 (defvar agent-fleet--last-command nil)
 (defvar-local agent-fleet-target nil "Pinned identity for this view.")

@@ -107,12 +107,18 @@ Keep the current Rex window active when AUTOMATIC."
 
 ;;;###autoload
 (defun agent-fleet-attach-rex (target &optional automatic)
-  "Focus or open TARGET in Rex.  AUTOMATIC preserves the active Rex window."
-  (interactive (list (agent-fleet-current-target)))
-  (let ((record (agent-fleet-resolve target t)))
-    (unless (agent-fleet--attachable-p record)
-      (user-error "Terminal is finished or recovering"))
-    (agent-fleet-rex--open record automatic)))
+  "Focus or open TARGET in Rex.
+AUTOMATIC preserves the active Rex window and skips a missing Rex CLI."
+  (interactive (list nil))
+  (if (not (executable-find "rex"))
+      (unless automatic
+        (user-error "Cannot find rex. Install the Rex CLI or add its directory to Emacs's exec-path"))
+    (when (called-interactively-p 'any)
+      (setq target (agent-fleet-current-target)))
+    (let ((record (agent-fleet-resolve target t)))
+      (unless (agent-fleet--attachable-p record)
+        (user-error "Terminal is finished or recovering"))
+      (agent-fleet-rex--open record automatic))))
 
 (defun agent-fleet-rex--after-launch (reference control)
   "Attach REFERENCE only if the original CONTROL connection is still live."
