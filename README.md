@@ -17,7 +17,8 @@ on iPhone or iPad.
 ![Agent Fleet in Emacs showing atlas-api and atlas-web, with agents grouped under their main checkouts and three linked Git worktrees](docs/images/dashboard.png)
 
 *Two projects and three linked worktrees with sample agent statuses.
-The selected agent, `retry-client`, runs in the `retry-policy` worktree of `atlas-api`.*
+The selected agent, `retry-client`, runs in the `retry-policy` worktree of `atlas-api`.
+All screenshots use the [`modus-vivendi-tinted`](https://protesilaos.com/emacs/modus-themes) Emacs theme.*
 
 ## Requirements
 
